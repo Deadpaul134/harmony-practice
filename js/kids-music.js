@@ -122,6 +122,29 @@
   M.majorScale = function (rootName) { return M.scale(rootName, 'major'); };
   M.minorScale = function (rootName, type) { return M.scale(rootName, type || 'natural'); };
 
+  /* The seven modes of a major key, in degree order. Same names as lesson 8.
+     Degree k of the key is that mode: same notes, starting on the chord's root. */
+  M.MODE_HE = ['יוני', 'דורי', 'פריגי', 'לידי', 'מיקסולידי', 'אאולי', 'לוקרי'];
+  M.modeRows = function (key) {
+    return M.diatonicSevenths(key).map(function (d, i) {
+      return { degree: d.degree, roman: d.roman, sym: d.sym, he: M.MODE_HE[i], root: M.bare(d.tones[0]) };
+    });
+  };
+  /* One octave of the mode on degree (1-7), spelled from rootName (e.g. 'D4'). */
+  M.modeScale = function (key, degree, rootName) {
+    const steps = M.MAJOR_STEPS.slice(degree - 1).concat(M.MAJOR_STEPS.slice(0, degree - 1));
+    const root = M.note(rootName || M.modeRows(key)[degree - 1].root + '4');
+    const out = [];
+    let semi = 0;
+    for (let i = 0; i <= 7; i++) {
+      const L = root.l + i, l = L % 7, o = root.oct + Math.floor(L / 7);
+      const natural = 12 * (o + 1) + NAT[l];
+      out.push(M.spell(l, root.midi + semi - natural, o));
+      semi += steps[i % 7];
+    }
+    return out;
+  };
+
   /* degree names compared with the major scale on the same root: 1 2 b3 4 5 b6 b7 */
   M.degreeNames = function (rootName, type) {
     const sc = M.scale(rootName, type).slice(0, 7);
@@ -356,6 +379,7 @@
   /* Sound spec -> timed events. Specs:
      { n: 'C4 E4', how: 'up'|'down'|'together'|'both' }  notes
      { chord: 'Cmaj7', how?, oct? }                      one chord
+     { chord, then: 'D4 E4 ...' }                        chord, then a scale line
      { prog: 'D-7 G7 Cmaj7', beat? }                    chord progression
      { seq: ['B3 F4', 'C4 E4'], beat? }                  groups played one after another */
   M.events = function (spec) {
@@ -370,7 +394,11 @@
       if (how === 'both') { t += 0.25; group(midis, 1.6); t += 1.6; }
       else t += step * 0.6;
     }
-    if (spec.n) line(M.notes(spec.n).map(function (x) { return x.midi; }), spec.how || 'up');
+    if (spec.chord && spec.then) {
+      line(M.chordNotes(spec.chord, spec.oct).map(M.midi), 'together');
+      t += 0.35;
+      line(M.notes(spec.then).map(function (x) { return x.midi; }), spec.how || 'up');
+    } else if (spec.n) line(M.notes(spec.n).map(function (x) { return x.midi; }), spec.how || 'up');
     else if (spec.chord) line(M.chordNotes(spec.chord, spec.oct).map(M.midi), spec.how || 'together');
     else if (spec.prog || spec.seq) {
       const beat = spec.beat || 1.15;

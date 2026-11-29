@@ -1,23 +1,23 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl" data-theme="dark">
+<html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1216">
+<meta name="theme-color" content="#6E2A32">
 <title>מדיניות פרטיות – הַרְמוֹנָה</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Hebrew:wght@500;700;900&display=swap">
 <style>
 :root {
-  --bg: #0f1216; --bg2: #0a0c0f; --card: #171b21; --card2: #1f252d;
-  --line: #2a3039; --line2: #3d4550; --text: #e7eaee; --muted: #9aa4b1;
-  --accent: #ffb020; --accent-t: #ffc24d; --accent-soft: #3a2d12; --on-accent: #1a1206;
-  --accent-fill: #ffb020; --good: #3ddc97; --radius: 8px;
-  --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 2px 8px rgba(0,0,0,.35);
-  --font: "Rubik", "Heebo", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, monospace;
-  color-scheme: dark;
+  --bg: #F6F1E7; --bg2: #E4DDD2; --card: #F6F1E7; --card2: #E4DDD2;
+  --line: #E4DDD2; --line2: #1A1714; --text: #1A1714; --muted: #6B645C;
+  --accent: #6E2A32; --accent-t: #6E2A32; --accent-soft: #E4E0D6; --on-accent: #F6F1E7;
+  --accent-fill: #6E2A32; --good: #6E2A32; --radius: 24px;
+  --shadow: none;
+  --font: "Noto Sans Hebrew", sans-serif;
+  --mono: "Noto Sans Hebrew", sans-serif;
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
@@ -95,7 +95,7 @@ a { color: var(--accent-t); }
     <h2>אילו נתונים נאספים</h2>
     <ul>
       <li><strong>חשבון Google (אופציונלי):</strong> בעת התחברות דרך Firebase Authentication נשמרים מזהה המשתמש (uid), ומוצגים לנו שם התצוגה והאימייל של חשבון Google לצורך זיהוי בממשק.</li>
-      <li><strong>התקדמות בתרגול:</strong> סטטיסטיקות תרגול, נקודות XP, רצף ימים, יעדים יומיים ויומן סטים. הנתונים נשמרים ב־localStorage בדפדפן, ואם התחברתם — גם ב־Cloud Firestore במסמך <span class="meta" dir="ltr">users/{uid}</span>.</li>
+      <li><strong>התקדמות בתרגול:</strong> סטטיסטיקות תרגול, נקודות, רצף ימים, יעדים יומיים ויומן סטים. הנתונים נשמרים ב־localStorage בדפדפן, ואם התחברתם — גם ב־Cloud Firestore במסמך <span class="meta" dir="ltr">users/{uid}</span>.</li>
       <li><strong>העדפות ממשק:</strong> למשל נושא תרגול, רמה, והשתקת צלילים (בעיקר מקומית בדפדפן).</li>
     </ul>
     <p>לא נאספים מספרי כרטיס אשראי, מיקום מדויק, אנשי קשר או תוכן מהטלפון מעבר למה שמתואר כאן.</p>
@@ -139,7 +139,7 @@ a { color: var(--accent-t); }
 
   <section class="card en" lang="en">
     <h2>Privacy Policy (English summary)</h2>
-    <p><strong>Harmona (הַרְמוֹנָה)</strong> is a web app for harmony practice. Optional Google sign-in via Firebase Auth uses your Google account <em>uid</em>, and shows your display name/email in the UI. Practice progress (stats, XP, streak, daily goals, session log) is stored in the browser’s <em>localStorage</em> and, when signed in, in Firestore at <span class="meta">users/{uid}</span>.</p>
+    <p><strong>Harmona (הַרְמוֹנָה)</strong> is a web app for harmony practice. Optional Google sign-in via Firebase Auth uses your Google account <em>uid</em>, and shows your display name/email in the UI. Practice progress (stats, points, streak, daily goals, session log) is stored in the browser’s <em>localStorage</em> and, when signed in, in Firestore at <span class="meta">users/{uid}</span>.</p>
     <p>Data is used only to provide and sync practice progress. We do not sell personal data. This build has no ads and no third-party analytics beyond Google/Firebase for auth and storage, and GitHub Pages for hosting.</p>
     <p>You can reset local progress in the app. To delete cloud data or for privacy requests, email <a href="mailto:deadpaul196@gmail.com">deadpaul196@gmail.com</a>. Last updated: 2026-11-09.</p>
   </section>
