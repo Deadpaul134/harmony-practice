@@ -55,8 +55,7 @@
     return (
       '<div class="hud-stats">' +
         '<span class="hud-chip">רמה <b>' + xp.level + '</b></span>' +
-        '<span class="hud-chip"><b dir="ltr">' + xp.xp + '/' + xp.to + '</b> XP</span>' +
-        '<span class="hud-chip">🔥 <b>' + streak + '</b></span>' +
+        '<span class="hud-chip">רצף <b>' + streak + '</b></span>' +
         '<span class="hud-chip"><b>' + (s.points | 0) + '</b> נק׳</span>' +
       '</div>' +
       '<button type="button" class="mute-btn' + (mute ? ' on' : '') + '" id="muteBtn" aria-label="' + (mute ? 'הפעל צלילים' : 'השתק') + '" title="צלילים">' +

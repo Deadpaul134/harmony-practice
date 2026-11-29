@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>הַרְמוֹנָה – לומדים ג׳אז</title>
-<meta name="theme-color" content="#fff8ee">
+<meta name="theme-color" content="#6E2A32">
 <meta name="description" content="הַרְמוֹנָה – לומדים הרמוניה של ג׳אז צעד אחר צעד, ותרגול מרווחים, מודוסים ודרגות כרומטיות.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,45 +16,51 @@
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Hebrew:wght@500;700;900&display=swap">
 <style>
-/* Harmona light skin (kids-friendly, one theme for the whole app).
-   Text tokens (*-t) meet WCAG AA on --card and --bg. */
+/* Harmona direction C. One palette: oxblood, bone, ink. No extra hue. */
 :root {
-  --bg: #fff8ee;
-  --bg2: #f3e9da;
-  --card: #ffffff;
-  --card2: #fffbf5;
-  --line: #e8dccb;
-  --line2: #d3c4ae;
-  --text: #23243a;
-  --muted: #5d6072;
-  --dim: #858899;
-  --accent: #f5a524;
-  --accent2: #d98a06;
-  --accent-soft: #fff0d4;
-  --on-accent: #2a1a00;
-  --good: #17a34a;
-  --warn: #b7791f;
-  --bad: #e5484d;
-  --good-soft: #e5f7eb;
-  --warn-soft: #fff4dc;
-  --bad-soft: #fdecec;
-  --shadow: 0 2px 0 rgba(35,36,58,.06), 0 4px 14px rgba(35,36,58,.06);
-  --muted-t: #55586a;
-  --accent-t: #a14a00;
-  --good-t: #12783a;
-  --bad-t: #b4232a;
-  --warn-t: #8a5a0c;
-  --accent-fill: #f5a524;
-  --accent-fill2: #ffb83f;
-  --key-w: #ffffff;
-  --key-w-line: #b8ab97;
-  --key-b: #2b2d42;
-  --led: #17a34a;
-  --radius: 14px;
-  --font: "Rubik", "Heebo", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
-  --mono: "JetBrains Mono", "Rubik", ui-monospace, monospace;
+  --ox: #6E2A32;
+  --ox-2: #4E1E24;
+  --bone: #F6F1E7;
+  --ink: #1A1714;
+  --dust: #D7B8B2;
+  --know: #E4E0D6;
+  --key-sc: #D8CCB9;
+  --bg: #F6F1E7;
+  --bg2: #E4DDD2;
+  --card: #F6F1E7;
+  --card2: #F6F1E7;
+  --line: #E4DDD2;
+  --line2: #1A1714;
+  --text: #1A1714;
+  --muted: #6B645C;
+  --dim: #6B645C;
+  --accent: #6E2A32;
+  --accent2: #4E1E24;
+  --accent-soft: #E4E0D6;
+  --on-accent: #F6F1E7;
+  --good: #6E2A32;
+  --warn: #1A1714;
+  --bad: #4E1E24;
+  --good-soft: #F6F1E7;
+  --warn-soft: #F6F1E7;
+  --bad-soft: #F6F1E7;
+  --shadow: none;
+  --muted-t: #6B645C;
+  --accent-t: #6E2A32;
+  --good-t: #6E2A32;
+  --bad-t: #4E1E24;
+  --warn-t: #1A1714;
+  --accent-fill: #6E2A32;
+  --accent-fill2: #4E1E24;
+  --key-w: #E4DDD2;
+  --key-w-line: transparent;
+  --key-b: #1A1714;
+  --led: #6E2A32;
+  --radius: 24px;
+  --font: "Noto Sans Hebrew", sans-serif;
+  --mono: "Noto Sans Hebrew", sans-serif;
   /* aliases used by existing markup/JS */
   --paper: var(--bg);
   --ink: var(--text);
@@ -411,9 +417,10 @@ bdi.tok .acc-sharp {
   top: 0;
   bottom: 0;
   width: calc(100% / 14);
-  background: linear-gradient(180deg, #e3e6ea, var(--key-w) 14%);
-  border: 1px solid var(--key-w-line);
-  border-radius: 0 0 5px 5px;
+  background: var(--key-w);
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset -1px 0 0 rgba(26,23,20,.14);
   cursor: pointer;
   display: flex;
   align-items: flex-end;
@@ -429,12 +436,12 @@ bdi.tok .acc-sharp {
   top: 0;
   height: 60%;
   width: calc(100% / 14 * .6);
-  background: linear-gradient(180deg, #2a2f36, var(--key-b) 70%);
-  border-radius: 0 0 5px 5px;
+  background: var(--key-b);
+  border-radius: 0 0 4px 4px;
   cursor: pointer;
   z-index: 2;
-  border: 1px solid #000;
-  box-shadow: 0 3px 4px rgba(0,0,0,.45);
+  border: 0;
+  box-shadow: none;
 }
 .kb .key.sel {
   background: var(--accent) !important;
@@ -443,19 +450,19 @@ bdi.tok .acc-sharp {
   box-shadow: inset 0 -6px 0 var(--accent2);
 }
 .kb .key.ok {
-  background: #c7f1dd !important;
-  color: #0a0c0f !important;
-  border-color: var(--good) !important;
-  box-shadow: inset 0 -6px 0 var(--good);
+  background: var(--ox) !important;
+  color: var(--bone) !important;
+  border-color: var(--ox) !important;
+  box-shadow: none;
 }
-.kb .b.key.ok { background: var(--good) !important; color: var(--bg) !important; }
+.kb .b.key.ok { background: var(--ox) !important; color: var(--bone) !important; }
 .kb .key.bad {
-  background: #f9d2d4 !important;
-  color: #0a0c0f !important;
-  border-color: var(--bad) !important;
-  box-shadow: inset 0 -6px 0 var(--bad);
+  background: var(--ox-2) !important;
+  color: var(--bone) !important;
+  border-color: var(--ox-2) !important;
+  box-shadow: none;
 }
-.kb .b.key.bad { background: var(--bad) !important; color: #fff !important; }
+.kb .b.key.bad { background: var(--ox-2) !important; color: var(--bone) !important; }
 .kb .key.miss { box-shadow: inset 0 0 0 3px var(--good); }
 .kb.locked .key { cursor: default; }
 .hint { font-size: 13px; color: var(--muted-t); text-align: center; margin: 0; }
@@ -755,6 +762,45 @@ td.num, td:has(.n) {
 }
 .share-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+/* Direction C: flat surfaces, no shadow, no gradient, no extra hue. */
+.card, .topic-card, .chip, .choice, .seq .cell, .hud-chip, .combo, .tabs, .share-btn, .install-btn, .btn, .kb, .side, .nav-i, .brand-mark {
+  box-shadow: none !important;
+  background-image: none;
+}
+.card { background: var(--bone); border: 0; border-radius: 24px; }
+.topic-card { background: var(--line); color: var(--ink); border: 0; border-radius: 24px; }
+.topic-card span, .topic-card .pct { color: var(--ink); }
+.btn { background: var(--ox); color: var(--bone); border: 0; border-radius: 24px; font-weight: 900; }
+.btn:active { background: var(--ox-2); transform: scale(.985); }
+.btn.ghost { background: transparent; color: var(--ink); border: 2px solid var(--ink); }
+.choice, .seq .cell { background: var(--bone); border: 2px solid var(--ink); border-radius: 24px; color: var(--ink); }
+.choice.ok, .seq .cell.ok { background: var(--ox); color: var(--bone); border-color: var(--ox); }
+.choice.bad, .seq .cell.bad { background: var(--bone); color: var(--ink); border-color: var(--ox-2); }
+.choice b, .choice span, .seq .cell small { color: inherit; font-family: var(--font); }
+.kb { background: var(--line); border: 0; border-radius: 0 0 24px 24px; }
+.kb .w { color: var(--ink); }
+.goal-bar, .combo .bar { background: var(--line); box-shadow: none !important; border-radius: 24px; }
+.goal-bar i, .combo .bar i { background: var(--ox) !important; }
+.side { background: var(--bone); border: 0; }
+.nav-i { color: var(--muted); }
+.nav-i.on { color: var(--ox); background: transparent; font-weight: 900; }
+.tabs { background: var(--line); border: 0; border-radius: 24px; }
+.tab { color: var(--muted); border-radius: 24px; font-weight: 700; }
+.tab[aria-selected="true"] { background: var(--bone); color: var(--ink); font-weight: 900; }
+.chip { border: 2px solid var(--ink); border-radius: 24px; background: var(--bone); color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--ox); color: var(--bone); border-color: var(--ox); }
+.hud-chip, .combo { background: var(--line); border: 0; border-radius: 24px; color: var(--ink); }
+.hud-chip b, .combo b { color: var(--ink); font-family: var(--font); }
+.install-btn, .share-btn { border-radius: 24px; }
+.share-btn { border: 2px solid var(--ink); background: var(--bone); color: var(--ink); }
+.sum-big { color: var(--ox); font-size: 72px; font-weight: 900; font-family: var(--font); }
+.prompt .big, h1 { font-weight: 900; }
+.brand-mark { background: var(--ox); border: 0; border-radius: 24px; }
+.brand-mark svg path, .brand-mark svg circle { stroke: var(--bone); fill: var(--bone); }
+.brand-text b { color: var(--ox); text-transform: none; letter-spacing: 0; }
+.fb .cheer, .xp-float { color: var(--ox); }
+body { font-variant-numeric: tabular-nums; font-weight: 500; }
+
 </style>
 <link rel="stylesheet" href="css/kids.css">
 </head>
@@ -762,29 +808,23 @@ td.num, td:has(.n) {
 
 
 <div class="app-shell" dir="rtl">
-<section class="screen wrap kids" id="screen-home" data-screen="home">
+<section class="screen kids" id="screen-home" data-screen="home">
   <div id="kidsHome"></div>
-  <button type="button" class="k-adv" id="openDrills">
-    <span class="k-adv-i" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span>
-    <span class="k-adv-t"><b>תרגילים למתקדמים</b><span>מרווחים, מודוסים ודרגות כרומטיות</span></span>
-    <span class="k-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
-  </button>
-  <div class="card home-install" id="installCard">
-    <div class="qhead"><span>שמירה במכשיר</span></div>
-    <button type="button" class="install-btn" id="installBtn" hidden aria-label="התקן את האפליקציה">התקן את האפליקציה</button>
-    <p class="ios-hint" id="iosInstallHint" hidden>
-      ב־iPhone/iPad: לחצו על <b>שיתוף</b> באפליקציית Safari ואז על <b>הוסף למסך הבית</b>.
-    </p>
-    <p class="hint" id="installDone" hidden style="text-align:start;margin:0">האפליקציה כבר מותקנת / רצה במסך מלא.</p>
+  <div id="kidsSettings" hidden>
+    <header class="top"><p class="k" style="font-size:22px">הגדרות</p><button type="button" class="ib" id="setClose" aria-label="סגירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></header>
+    <h1>הרמונה</h1>
+    <div class="set-row"><span>צלילי משוב</span><button type="button" class="chip" id="setMute" aria-pressed="false">הצלילים דולקים</button></div>
+    <button type="button" class="ghost" id="openDrills">תרגילים למתקדמים</button>
+    <button type="button" class="ghost" id="openProgress">התקדמות</button>
+    <button type="button" class="ghost" data-share-app>שיתוף קישור</button>
+    <div class="home-install" id="installCard">
+      <button type="button" class="big" id="installBtn" hidden aria-label="התקן את האפליקציה">התקן את האפליקציה</button>
+      <p class="ios-hint" id="iosInstallHint" hidden>ב־iPhone/iPad: לחצו על שיתוף באפליקציית Safari ואז על הוסף למסך הבית.</p>
+      <p class="hint" id="installDone" hidden>האפליקציה כבר מותקנת.</p>
+    </div>
+    <p style="margin-top:24px"><a href="privacy.html">מדיניות פרטיות</a></p>
+    <p class="home-credits hint">קרדיטים: צלילי פסנתר <span dir="ltr">Salamander Grand Piano V3</span> מאת <span dir="ltr">Alexander Holm</span>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener" dir="ltr">CC BY 3.0</a>.</p>
   </div>
-  <p class="home-legal" style="text-align:center;margin:8px 0 0">
-    <a class="linkbtn" href="privacy.html" style="min-height:44px;display:inline-flex;align-items:center">מדיניות פרטיות</a>
-  </p>
-  <p class="home-credits hint" style="text-align:center;margin:4px 0 0;font-size:.8em">
-    קרדיטים: צלילי פסנתר: <span dir="ltr">Salamander Grand Piano V3</span> מאת <span dir="ltr">Alexander Holm</span>, ברישיון
-    <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener" dir="ltr">CC BY 3.0</a>
-    <br><span lang="en" dir="ltr">Piano sounds: Salamander Grand Piano V3 by Alexander Holm, licensed CC BY 3.0.</span>
-  </p>
 </section>
 
 <section class="screen k-lesson" id="screen-lesson" data-screen="lesson" hidden>
@@ -875,7 +915,7 @@ td.num, td:has(.n) {
     <h1 style="font-size:28px;margin:0">סיכום סט</h1>
     <div class="sum-big" id="sumPts">+0</div>
     <p class="hint" id="sumAcc" style="margin:0"></p>
-    <div class="sum-streak" id="sumStreak" hidden><span aria-hidden="true">🔥</span><span></span></div>
+    <div class="sum-streak" id="sumStreak" hidden><span></span></div>
     <div class="btnrow" style="margin-top:16px;width:100%">
       <button type="button" class="btn" id="sumAgain">עוד סט</button>
       <button type="button" class="btn ghost" id="sumHome">לבית</button>
@@ -1305,7 +1345,7 @@ td.num, td:has(.n) {
     const cheer = ok
       ? (award && award.run >= 5 ? `רצף ${award.run}!` : 'כל הכבוד!')
       : '';
-    const xpBit = ok && pts ? `<span class="xp-float" aria-hidden="true">+${pts} XP</span>` : '';
+    const xpBit = '';
     const title = ok
       ? `<span class="cheer">${cheer}</span>${pts ? ` <b dir="ltr">+${pts}</b>` : ''}`
       : 'לא נכון';
@@ -1620,7 +1660,7 @@ function render(msg) {
       box.querySelector('.who').textContent = user.displayName || user.email || '';
       box.querySelector('[data-signout]').onclick = doSignOut;
     } else {
-      box.innerHTML = `<button class="gbtn" data-signin>התחברות עם גוגל</button>${msg ? `<span>${msg}</span>` : box.id === 'acct' ? '' : `<span>כך ההתקדמות והכוכבים נשמרים בכל המכשירים.</span>`}`;
+      box.innerHTML = `<button class="gbtn" data-signin>התחברות עם גוגל</button>${msg ? `<span>${msg}</span>` : box.id === 'acct' ? '' : `<span>כך ההתקדמות נשמרת בכל המכשירים.</span>`}`;
       box.querySelector('[data-signin]').onclick = doSignIn;
     }
   });

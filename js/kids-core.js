@@ -22,19 +22,72 @@
     return { r: s ? s.r | 0 : 0, t: s ? s.t | 0 : 0 };
   };
   K.stars = function (st, id) { return Math.max(0, Math.min(K.MAX_STARS, K.entry(st, id).r)); };
+  /* Passed, for unlock and «הבא בתור»: played or marked known. */
   K.done = function (st, id) { return K.entry(st, id).t > 0; };
-
-  K.unlocked = function (st, lessons, idx) {
-    if (idx <= 0) return true;
-    return K.done(st, lessons[idx - 1].id);
+  /* «הושלם»: actually played. A played lesson always has 1–3 stars, so r > 0. */
+  K.played = function (st, id) { return K.entry(st, id).r > 0; };
+  /* Marked known by hand: t > 0 and r = 0. Not counted as completed. */
+  K.known = function (st, id) {
+    const e = K.entry(st, id);
+    return e.t > 0 && e.r <= 0;
   };
 
-  /* first unlocked lesson not completed yet; null when the whole path is done */
-  K.nextIndex = function (st, lessons) {
+  /* Side lessons unlock from lesson.unlockAfter, render after lesson.after,
+     and never become «הבא בתור». */
+  K.unlocked = function (st, lessons, idx) {
+    const lesson = lessons[idx];
+    if (!lesson) return false;
+    if (lesson.side) return !lesson.unlockAfter || K.done(st, lesson.unlockAfter);
+    for (let i = idx - 1; i >= 0; i--) {
+      if (lessons[i].side) continue;
+      return K.done(st, lessons[i].id);
+    }
+    return true;
+  };
+
+  /* First unlocked main-path lesson not yet passed. Side lessons are skipped.
+     `extra` is an optional id→true map of lessons that will be passed (confirm preview). */
+  K.nextIndexSkipping = function (st, lessons, extra) {
+    const pass = function (id) { return K.done(st, id) || !!(extra && extra[id]); };
     for (let i = 0; i < lessons.length; i++) {
-      if (!K.done(st, lessons[i].id)) return K.unlocked(st, lessons, i) ? i : null;
+      if (lessons[i].side) continue;
+      if (pass(lessons[i].id)) continue;
+      let prevOk = true;
+      for (let j = i - 1; j >= 0; j--) {
+        if (lessons[j].side) continue;
+        prevOk = pass(lessons[j].id);
+        break;
+      }
+      return prevOk ? i : null;
     }
     return null;
+  };
+  K.nextIndex = function (st, lessons) { return K.nextIndexSkipping(st, lessons, null); };
+
+  /* Next main-path lesson after idx, or null. Skips side lessons. */
+  K.nextMainId = function (lessons, idx) {
+    for (let i = idx + 1; i < lessons.length; i++) {
+      if (!lessons[i].side) return lessons[i].id;
+    }
+    return null;
+  };
+
+  /* Map order: main path, with each side lesson inserted after its `after` lesson. */
+  K.displayOrder = function (lessons) {
+    const main = [], sides = [];
+    lessons.forEach(function (l) { (l.side ? sides : main).push(l); });
+    const out = [], placed = {};
+    main.forEach(function (l) {
+      out.push(l);
+      sides.forEach(function (s) {
+        if (s.after === l.id) { out.push(s); placed[s.id] = true; }
+      });
+    });
+    sides.forEach(function (s) { if (!placed[s.id]) out.push(s); });
+    return out;
+  };
+  K.mainLessons = function (lessons) {
+    return lessons.filter(function (l) { return !l.side; });
   };
 
   K.starsFor = function (firstTryCorrect, total) {
@@ -45,18 +98,28 @@
     return 1;
   };
 
+  /* Path totals count the main path only. `done` is played (has stars), not known.
+     `known` includes a side lesson that was marked by hand. */
   K.totals = function (st, lessons) {
-    let stars = 0, done = 0;
-    lessons.forEach(function (l) { stars += K.stars(st, l.id); if (K.done(st, l.id)) done++; });
-    return { stars: stars, maxStars: lessons.length * K.MAX_STARS, done: done, count: lessons.length };
+    const main = K.mainLessons(lessons);
+    let stars = 0, done = 0, known = 0;
+    main.forEach(function (l) {
+      stars += K.stars(st, l.id);
+      if (K.played(st, l.id)) done++;
+      if (K.known(st, l.id)) known++;
+    });
+    lessons.forEach(function (l) { if (l.side && K.known(st, l.id)) known++; });
+    return { stars: stars, maxStars: main.length * K.MAX_STARS, done: done, known: known, count: main.length };
   };
 
   K.worldSummary = function (st, worlds, lessons) {
+    const ordered = K.displayOrder(lessons);
     return worlds.map(function (w) {
-      const ls = lessons.filter(function (l) { return l.world === w.id; });
-      const done = ls.filter(function (l) { return K.done(st, l.id); }).length;
+      const ls = ordered.filter(function (l) { return l.world === w.id; });
+      const done = ls.filter(function (l) { return K.played(st, l.id); }).length;
+      const known = ls.filter(function (l) { return K.known(st, l.id); }).length;
       const stars = ls.reduce(function (a, l) { return a + K.stars(st, l.id); }, 0);
-      return { world: w, lessons: ls, done: done, stars: stars, maxStars: ls.length * K.MAX_STARS };
+      return { world: w, lessons: ls, done: done, known: known, stars: stars, maxStars: ls.length * K.MAX_STARS };
     });
   };
 
@@ -115,7 +178,8 @@
     if (!Array.isArray(st.log)) st.log = [];
     st.log.push({ ts: ts || Date.now(), topic: 'kids', n: total, ok: firstTryCorrect, points: bonus + (quizPoints | 0), bonus: bonus, runBest: 0 });
     if (st.log.length > CORE.LOG_CAP) st.log = st.log.slice(-CORE.LOG_CAP);
-    const unlockedNext = first && idx === wasNext && idx + 1 < lessons.length ? lessons[idx + 1].id : null;
+    const nid = first && idx === wasNext ? K.nextMainId(lessons, idx) : null;
+    const unlockedNext = nid && !K.done(st, nid) ? nid : null;
     return {
       stars: stars, prevStars: prevStars, best: Math.max(stars, prevStars), first: first,
       bonus: bonus, delta: { id: sid, r: dr, t: 1 }, unlockedNext: unlockedNext,
@@ -211,6 +275,37 @@
       s.t = (s.t | 0) + 1;
       deltas.push({ id: sid, r: dr, t: 1 });
     }
+    return deltas;
+  };
+
+  /* Hand-marked as already known. t grows by 1, r stays 0, so it syncs with
+     increment() and stays distinct from a played lesson (those always have
+     1–3 stars). No XP, no streak, no log, no fake stars. No unmark: stats
+     only grow. A later real play earns real stars as a replay. */
+  K.markKnown = function (st, id) {
+    if (!id || K.done(st, id)) return null;
+    if (!st.stats || typeof st.stats !== 'object') st.stats = {};
+    const sid = K.statId(id);
+    const s = st.stats[sid] || (st.stats[sid] = { r: 0, t: 0 });
+    s.t = (s.t | 0) + 1;
+    return { id: sid, r: 0, t: 1 };
+  };
+  /* Main-path ids from the start of the map through id. Side lessons are never included. */
+  K.throughIds = function (lessons, id) {
+    const order = K.displayOrder(lessons);
+    const i = order.findIndex(function (l) { return l.id === id; });
+    if (i < 0) return [];
+    return order.slice(0, i + 1).filter(function (l) { return !l.side; }).map(function (l) { return l.id; });
+  };
+  K.unmarkedThrough = function (st, lessons, id) {
+    return K.throughIds(lessons, id).filter(function (lid) { return !K.done(st, lid); });
+  };
+  K.markIds = function (st, ids) {
+    const deltas = [];
+    (ids || []).forEach(function (lid) {
+      const d = K.markKnown(st, lid);
+      if (d) deltas.push(d);
+    });
     return deltas;
   };
 

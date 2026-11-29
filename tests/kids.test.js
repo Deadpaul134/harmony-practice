@@ -264,26 +264,32 @@ check('functions incl. SubV7; substitutes share a function', () => {
 });
 
 /* ---------- lesson structure ---------- */
-check('8 worlds, 30 lessons in curriculum order', () => {
+check('8 worlds, 30 main lessons, L31 appended as a side lesson', () => {
   assert.strictEqual(WORLDS.length, 8);
-  assert.strictEqual(LESSONS.length, 30);
-  const perWorld = WORLDS.map((w) => LESSONS.filter((l) => l.world === w.id).length);
+  const main = LESSONS.filter((l) => !l.side);
+  assert.strictEqual(main.length, 30);
+  assert.strictEqual(LESSONS.length, 31);
+  const perWorld = WORLDS.map((w) => main.filter((l) => l.world === w.id).length);
   assert.deepStrictEqual(perWorld, [5, 3, 5, 3, 2, 3, 5, 4]);
-  LESSONS.forEach((l, i) => {
+  main.forEach((l, i) => {
     assert.strictEqual(l.n, i + 1);
     assert.strictEqual(l.id, 'L' + String(i + 1).padStart(2, '0'));
-    if (i) assert.ok(l.world >= LESSONS[i - 1].world, 'worlds in order');
+    assert.strictEqual(LESSONS[i], l, 'L01–L30 keep their indexes');
+    if (i) assert.ok(l.world >= main[i - 1].world, 'worlds in order');
   });
-  const ids = new Set(LESSONS.map((l) => l.id));
-  assert.strictEqual(ids.size, 30);
-  const colors = new Set(WORLDS.map((w) => w.color));
-  assert.strictEqual(colors.size, 8, 'each world has its own colour');
+  const side = LESSONS[30];
+  assert.strictEqual(side.id, 'L31');
+  assert.strictEqual(side.n, 31);
+  assert.strictEqual(side.side, true);
+  assert.strictEqual(side.world, 4);
+  assert.strictEqual(side.after, 'L14');
+  assert.strictEqual(side.unlockAfter, 'L14');
+  assert.strictEqual(side.title, 'כל אקורד הוא מודוס');
+  const order = K.displayOrder(LESSONS).filter((l) => l.world === 4).map((l) => l.id);
+  assert.deepStrictEqual(order, ['L14', 'L31', 'L15', 'L16']);
   const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'kids.css'), 'utf8');
-  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8');
-  WORLDS.forEach((w) => {
-    assert.ok(css.includes('.w-' + w.color + ' '), 'css colour ' + w.color);
-    assert.ok(new RegExp('\\b' + w.icon + ": '<svg").test(ui), 'icon ' + w.icon);
-  });
+  assert.ok(css.includes('--ox: #6E2A32') || css.includes('--ox:#6E2A32'));
+  assert.ok(!/Heebo|#f5b301|#22c55e/i.test(css), 'no extra hue in kids css');
 });
 
 check('every lesson has the 4 steps; quiz has 3-5 questions', () => {
@@ -941,6 +947,117 @@ check('service worker ha-v8+ precaches sync-math.js', () => {
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
   { const v = /VERSION = "ha-v(\d+)"/.exec(sw); assert.ok(v && +v[1] >= 8); }
   assert.ok(sw.includes('"js/sync-math.js"'));
+});
+
+check('L31: modes, placement, unlock, and it is never הבא בתור', () => {
+  assert.deepStrictEqual(M.modeRows('C').map((r) => r.sym), ['Cmaj7', 'D-7', 'E-7', 'Fmaj7', 'G7', 'A-7', 'B-7b5']);
+  assert.deepStrictEqual(M.modeRows('C').map((r) => r.he), M.MODE_HE);
+  assert.strictEqual(M.modeScale('C', 2, 'D4').map(M.bare).join(' '), 'D E F G A B C D');
+  assert.strictEqual(M.modeScale('C', 5, 'G3').map(M.bare).join(' '), 'G A B C D E F G');
+  assert.ok(M.modeScale('F', 2, 'G3').map(M.bare).includes('Bb'), 'dorian on G leaves C major');
+  assert.ok(M.modeScale('F', 5, 'C4').map(M.bare).includes('Bb'), 'mixolydian of F includes Bb');
+  const l31 = byId('L31');
+  l31.try.forEach((t) => assert.strictEqual(t.target, M.modeScale(t.modeOf[0], t.modeOf[1], t.modeOf[2]).join(' ')));
+  const chordThen = l31.hear.filter((h) => h.play.then);
+  assert.strictEqual(chordThen.length, 4);
+  chordThen.forEach((h) => {
+    const ev = M.events(h.play);
+    assert.ok(ev.events.length > 8, 'chord then the scale');
+    assert.strictEqual(ev.events[0].midis.length, M.chordNotes(h.play.chord, h.play.oct).length);
+  });
+  l31.quiz.forEach((q) => {
+    const c = q.check, ans = strip(q.opts[q.a]);
+    if (c.modeChord) {
+      const row = M.modeRows(c.modeChord[0]).find((r) => r.sym === c.modeChord[1]);
+      assert.strictEqual(row.he, c.modeChord[2]);
+      assert.strictEqual(ans, c.modeChord[2]);
+    }
+    if (c.modeName) {
+      const row = M.modeRows(c.modeName[0]).find((r) => r.he === c.modeName[1]);
+      assert.strictEqual(row.sym, c.modeName[2]);
+      assert.strictEqual(row.roman, c.modeName[3]);
+    }
+    if (c.modeHear) assert.strictEqual(q.play.then, M.modeScale(c.modeHear[0], c.modeHear[1], c.modeHear[2]).join(' '));
+    if (c.modeClash) {
+      const row = M.modeRows(c.modeClash[0]).find((r) => r.sym === c.modeClash[1]);
+      const played = M.notes(q.play.then);
+      assert.ok(played.some((n) => M.bare(n.name) === 'Bb'));
+      assert.notStrictEqual(pcs(q.play.then), pcs(M.modeScale(c.modeClash[0], row.degree, c.modeClash[2]).join(' ')));
+      assert.strictEqual(ans, 'לא מתאים');
+    }
+  });
+  const s = fresh();
+  assert.strictEqual(K.unlocked(s, LESSONS, 30), false, 'L31 locked before L14');
+  assert.strictEqual(K.nextIndex(s, LESSONS), 0);
+  for (let i = 0; i < 13; i++) K.finishLesson(s, LESSONS, LESSONS[i].id, 4, 4, 0, TS);
+  assert.strictEqual(K.unlocked(s, LESSONS, 30), false);
+  const fin = K.finishLesson(s, LESSONS, 'L14', 4, 4, 0, TS);
+  assert.strictEqual(fin.unlockedNext, 'L15', 'finishing L14 opens L15, not L31');
+  assert.strictEqual(K.unlocked(s, LESSONS, 30), true, 'L31 unlocks with L14');
+  assert.strictEqual(K.unlocked(s, LESSONS, 14), true, 'L15 does not wait for L31');
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L15');
+  for (let i = 14; i < 30; i++) K.finishLesson(s, LESSONS, LESSONS[i].id, 4, 4, 0, TS);
+  assert.strictEqual(K.nextIndex(s, LESSONS), null, 'a finished main path does not point at L31');
+  assert.strictEqual(K.done(s, 'L31'), false);
+});
+
+check('known is not completed; עד כאן skips L31; next stays on L01–L30', () => {
+  const s = fresh();
+  for (let i = 1; i <= 14; i++) {
+    s.stats[K.statId('L' + String(i).padStart(2, '0'))] = { r: 3, t: 1 };
+  }
+  s.stats['kids-L16'] = { r: 0, t: 1 };
+  assert.strictEqual(K.played(s, 'L14'), true);
+  assert.strictEqual(K.known(s, 'L16'), true);
+  assert.strictEqual(K.played(s, 'L16'), false);
+  assert.strictEqual(K.done(s, 'L16'), true, 'known still advances the path');
+  const tot = K.totals(s, LESSONS);
+  assert.strictEqual(tot.done, 14, 'known is not counted as completed');
+  assert.strictEqual(tot.count, 30);
+  assert.strictEqual(tot.known, 1);
+  const w4 = K.worldSummary(s, WORLDS, LESSONS)[3];
+  assert.deepStrictEqual(w4.lessons.map((l) => l.id), ['L14', 'L31', 'L15', 'L16']);
+  assert.strictEqual(w4.done, 1);
+  assert.strictEqual(w4.known, 1);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L15');
+  // an old played stat still reads as completed
+  assert.deepStrictEqual(K.entry(s, 'L14'), { r: 3, t: 1 });
+  assert.strictEqual(K.stars(s, 'L14'), 3);
+  const through = K.unmarkedThrough(s, LESSONS, 'L15');
+  assert.deepStrictEqual(through, ['L15'], 'עד כאן on 15 leaves L31 out');
+  assert.ok(!K.throughIds(LESSONS, 'L15').includes('L31'));
+  assert.ok(!K.unmarkedThrough(s, LESSONS, 'L31').includes('L31'));
+  const pts = s.points, log = s.log.length, streak = JSON.stringify(s.streak);
+  const d = K.markIds(s, through);
+  assert.deepStrictEqual(d, [{ id: 'kids-L15', r: 0, t: 1 }]);
+  assert.strictEqual(s.points, pts);
+  assert.strictEqual(s.log.length, log);
+  assert.strictEqual(JSON.stringify(s.streak), streak);
+  assert.strictEqual(K.known(s, 'L15'), true);
+  assert.strictEqual(K.played(s, 'L15'), false);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L17', '16 is already known, so next is 17');
+  // a later real play of a known lesson earns stars as a replay, not a first
+  const replay = K.finishLesson(s, LESSONS, 'L16', 4, 4, 0, TS);
+  assert.strictEqual(replay.first, false);
+  assert.ok(replay.stars >= 1 && K.played(s, 'L16'));
+  assert.strictEqual(K.known(s, 'L16'), false);
+  assert.strictEqual(replay.bonus, K.XP.lessonReplay + K.XP.perNewStar * replay.stars);
+});
+
+check('restore-kids=30 still marks the original thirty as completed, not known', () => {
+  assert.strictEqual(K.parseRestore('#restore-kids=30', LESSONS), 30);
+  assert.strictEqual(K.parseRestore('#restore-kids=999', LESSONS), LESSONS.length);
+  const s = fresh();
+  const d = K.restoreUpTo(s, LESSONS, 30);
+  assert.strictEqual(d.length, 30);
+  for (let i = 0; i < 30; i++) {
+    assert.ok(K.played(s, LESSONS[i].id), LESSONS[i].id);
+    assert.ok(!K.known(s, LESSONS[i].id));
+    assert.ok((s.stats[K.statId(LESSONS[i].id)].r | 0) >= 1);
+  }
+  assert.strictEqual(K.done(s, 'L31'), false);
+  assert.strictEqual(s.stats['kids-L31'], undefined);
+  assert.strictEqual(K.nextIndex(s, LESSONS), null);
 });
 
 check('restore link marks lessons 1..N done once, monotonic, capped, no XP', () => {
