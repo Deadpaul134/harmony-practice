@@ -1,7 +1,7 @@
 /* Harmona service worker: versioned app-shell cache for offline; network-first HTML.
    Bump VERSION on every release that changes cached files. */
 "use strict";
-var VERSION = "ha-v13";
+var VERSION = "ha-v14";
 var APP = "ha-app-" + VERSION;
 // piano samples live in their own cache that survives app version bumps;
 // rename it only when the sample files themselves change.
@@ -32,7 +32,9 @@ var FILES = [
   "assets/icons/maskable-192.png",
   "assets/icons/maskable-512.png",
   "assets/icons/favicon-32.png",
-  "assets/icons/apple-touch-180.png"
+  "assets/icons/apple-touch-180.png",
+  "fonts/noto-sans-hebrew-hebrew.woff2",
+  "fonts/noto-sans-hebrew-latin.woff2"
 ];
 
 self.addEventListener("install", function (e) {
