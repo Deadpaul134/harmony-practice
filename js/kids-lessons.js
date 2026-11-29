@@ -1,6 +1,9 @@
-/* Harmona kids: the "learning jazz" path. 8 worlds, 30 lessons, in the order of
-   the course book (Kimelman & Benkut). All explanations are our own words for a
-   10-year-old. Markup in strings: {C#} = music token (shown LTR), *word* = bold.
+/* Harmona kids: the "learning jazz" path. 8 worlds, 30 lessons on the main path,
+   in the order of the course book (Kimelman & Benkut), plus optional side lessons
+   appended after L30. A side lesson is not part of the unlock sequence: it has
+   its own unlock rule and a display slot, and it never becomes "הבא בתור".
+   All explanations are our own words for a 10-year-old. Markup in strings:
+   {C#} = music token (shown LTR), *word* = bold.
    Lesson = learn (short screens) -> hear (sound buttons) -> try (keyboard) -> quiz. */
 (function (root) {
   'use strict';
@@ -855,6 +858,51 @@
       { q: 'אותו סיפור? בית, טיול, דרך הביתה, בית.', play: { prog: 'A-7 D-7 Db7 Cmaj7' }, opts: ['כן, אותו סיפור', 'לא, סיפור אחר'], a: 0, check: { story: 'T SD D T' } },
     ],
   });
+
+  /* Side lesson. Lives in world 4 after L14 on the map, unlocks when L14 is done,
+     and stays out of the L01–L30 sequence so it cannot take "הבא בתור". */
+  (function () {
+    const KM = HP.kidsMusic;
+    const line = function (key, deg, root) { return KM.modeScale(key, deg, root).join(' '); };
+    const ION_C = line('C', 1, 'C4');
+    const DOR_D = line('C', 2, 'D4');
+    const MIX_G = line('C', 5, 'G3');
+    const DOR_G = line('F', 2, 'G3'); /* dorian on G: Bb, outside C major */
+    const MIX_C = line('F', 5, 'C4'); /* V of F major: mixolydian, with Bb */
+    L.push({
+      id: 'L31', world: 4, title: 'כל אקורד הוא מודוס',
+      side: true, after: 'L14', unlockAfter: 'L14',
+      learn: [
+        { t: 'שבעת הצלילים של {C} מז׳ור הם גם הצלילים של כל מודוס. רק מתחילים מהשורש של האקורד.', fig: { keys: 'C4 D4 E4 F4 G4 A4 B4', labels: 'letters' } },
+        { t: 'האקורד נבנה מכל צליל שני של המודוס הזה. מ־{D} יוצא {D-7}: 1, 3, 5, 7.', fig: { tower: 'D-7' } },
+        { t: 'בסולם {C} לכל אקורד יש מודוס משלו. אותו סולם, רק התחלה אחרת.', fig: { modeKey: 'C' } },
+        { t: 'כשמנגנים או מאלתרים מעל האקורד, בתוך הסולם, משתמשים במודוס שלו.' },
+        { t: '1, 3, 5 ו־7 הם צלילי האקורד. שאר צלילי המודוס הם טנשנים, או צלילים שעוברים ביניהם.' },
+        { t: 'ל־{G7} המודוס הוא מיקסולידי. דורי מ־{G} מכניס {Bb}, צליל מחוץ ל־{C}.' },
+        { t: 'זה נכון בכל סולם. ב־{G}, {V7} הוא {D7}, והמודוס שלו מיקסולידי מ־{D}.' },
+      ],
+      hear: [
+        { label: 'יוני אחרי {Cmaj7}', play: { chord: 'Cmaj7', oct: 4, then: ION_C } },
+        { label: 'ארפג׳יו של {D-7}', play: { chord: 'D-7', how: 'up', oct: 4 } },
+        { label: 'דורי מ־{D}: המודוס', play: { n: DOR_D } },
+        { label: 'הדורי אחרי {D-7}', play: { chord: 'D-7', oct: 4, then: DOR_D } },
+        { label: 'מיקסולידי מתאים ל־{G7}', play: { chord: 'G7', oct: 3, then: MIX_G } },
+        { label: 'דורי לא מתאים ל־{G7}', play: { chord: 'G7', oct: 3, then: DOR_G } },
+      ],
+      try: [
+        { p: 'נגנו את המודוס של {D-7}: דורי מ־{D} עד {D}.', target: DOR_D, mode: 'seq', range: 'D4 D5', modeOf: ['C', 2, 'D4'] },
+        { p: 'ל־{G7} נגנו את המודוס מהשורש {G}: מיקסולידי.', target: MIX_G, mode: 'seq', range: 'G3 G4', modeOf: ['C', 5, 'G3'] },
+        { p: 'ב־{F}, {V7} הוא {C7}. נגנו מיקסולידי מ־{C}.', target: MIX_C, mode: 'seq', range: 'C4 C5', modeOf: ['F', 5, 'C4'] },
+      ],
+      quiz: [
+        { q: 'מה המודוס של {D-7} ב־{C}?', opts: ['דורי', 'פריגי', 'לידי'], a: 0, check: { modeChord: ['C', 'D-7', 'דורי'] } },
+        { q: 'אאולי ב־{C} הוא…', opts: ['{VI-7}: {A-7}', '{II-7}: {D-7}', '{III-7}: {E-7}'], a: 0, check: { modeName: ['C', 'אאולי', 'A-7', 'VI-7'] } },
+        { q: 'ב־{G}, מה המודוס של {D7}?', opts: ['מיקסולידי', 'יוני', 'דורי'], a: 0, check: { modeChord: ['G', 'D7', 'מיקסולידי'] } },
+        { q: 'איזה מודוס בא אחרי {D-7}?', play: { chord: 'D-7', oct: 4, then: DOR_D }, opts: ['דורי', 'פריגי', 'לוקרי'], a: 0, check: { modeHear: ['C', 2, 'D4', 'D-7'] } },
+        { q: 'המודוס הזה מתאים ל־{G7}?', play: { chord: 'G7', oct: 3, then: DOR_G }, opts: ['לא מתאים', 'כן, מתאים'], a: 0, check: { modeClash: ['C', 'G7', 'G3'] } },
+      ],
+    });
+  })();
 
   L.forEach(function (x, i) { x.n = i + 1; });
 

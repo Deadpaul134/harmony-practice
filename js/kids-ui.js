@@ -199,6 +199,15 @@
     return `<div class="k-blues" dir="ltr" role="img" aria-label="12 תיבות של בלוז">${bars.map((c, i) =>
       `<span class="k-bar" data-bar="${i}"><small>${i + 1}</small>${tok(c)}</span>`).join('')}</div>`;
   }
+  function figModes(key) {
+    const rows = M.modeRows(key);
+    const label = 'האקורדים והמודוסים בסולם ' + key + ': ' + rows.map((r) => r.roman + ' ' + r.sym + ' ' + r.he).join(', ');
+    const head = `<div class="k-mode-head" role="row"><span role="columnheader">דרגה</span><span role="columnheader">אקורד</span><span role="columnheader">מודוס</span></div>`;
+    const body = rows.map((r) =>
+      `<div class="k-mode-row" role="row"><span role="cell">${tok(r.roman)}</span><span role="cell">${tok(r.sym)}</span><span class="k-mode-name" role="cell">${esc(r.he)}</span></div>`
+    ).join('');
+    return `<div class="k-modes" role="table" aria-label="${esc(label)}">${head}${body}</div>`;
+  }
   function figure(f) {
     if (!f) return '';
     if (f.keys) return `<div class="k-fig">${figKeys(f)}</div>`;
@@ -207,6 +216,7 @@
     if (f.chips) return `<div class="k-fig">${figChips(f)}</div>`;
     if (f.roles) return `<div class="k-fig">${figRoles(f.roles)}</div>`;
     if (f.blues) return `<div class="k-fig">${figBlues(f.blues)}</div>`;
+    if (f.modeKey) return `<div class="k-fig">${figModes(f.modeKey)}</div>`;
     return '';
   }
 
@@ -276,7 +286,8 @@
     const resume = KU.resumable();
     const heroI = resume ? resume.idx : nextI;
     const next = heroI == null ? null : LESSONS[heroI];
-    const nw = next ? worldOf(next) : WORLDS[WORLDS.length - 1];
+    const sideIdx = LESSONS.findIndex((l, i) => l.side && !K.done(s, l.id) && K.unlocked(s, LESSONS, i));
+    const nw = next ? worldOf(next) : sideIdx >= 0 ? worldOf(LESSONS[sideIdx]) : WORLDS[WORLDS.length - 1];
     let hero;
     if (next) {
       const fresh = tot.done === 0 && !resume;
@@ -289,6 +300,17 @@
           <p class="k-next">שיעור ${next.n}: ${esc(next.title)}${resume ? ` · ${STEP_NAMES[PHASES.indexOf(resume.phase)]}` : ''}</p>
         </div>
         <button type="button" class="k-btn k-btn-xl" data-open="${heroI}"${resume ? ' data-resume="1"' : ''}>${label}<i>${I.arrow}</i></button>
+      </div>`;
+    } else if (sideIdx >= 0) {
+      const side = LESSONS[sideIdx];
+      hero = `<div class="k-hero w-${nw.color}">
+        <div class="k-hero-art" aria-hidden="true">${I[nw.icon]}</div>
+        <div class="k-hero-copy">
+          <p class="k-hello">${hello}</p>
+          <h1 class="k-h1">סיימתם את כל המסלול!</h1>
+          <p class="k-next">נוסף שיעור חדש: ${esc(side.title)}</p>
+        </div>
+        <button type="button" class="k-btn k-btn-xl" data-open="${sideIdx}">לשיעור החדש<i>${I.arrow}</i></button>
       </div>`;
     } else {
       hero = `<div class="k-hero w-${nw.color}">
@@ -306,19 +328,42 @@
     const worlds = K.worldSummary(s, WORLDS, LESSONS).map((ws) => {
       const w = ws.world;
       const items = ws.lessons.map((l) => {
-        const idx = l.n - 1;
+        const idx = LESSONS.indexOf(l);
         const open = K.unlocked(s, LESSONS, idx);
         const done = K.done(s, l.id);
+        const manual = done && K.manual(s, l.id);
         const isNext = idx === nextI;
-        const state = done ? 'done' : isNext ? 'next' : open ? 'open' : 'locked';
+        const state = manual ? 'known' : done ? 'done' : isNext ? 'next' : open ? 'open' : 'locked';
         const badge = done ? I.check : open ? String(l.n) : I.lock;
-        const aria = `שיעור ${l.n}: ${l.title}. ` + (done ? `הושלם, ${K.stars(s, l.id)} כוכבים` : isNext ? 'השיעור הבא' : open ? 'פתוח' : 'נעול');
-        return `<li class="k-node is-${state}">
+        const anchor = l.unlockAfter ? LESSONS.find((x) => x.id === l.unlockAfter) : null;
+        let aria = `שיעור ${l.n}: ${l.title}. `;
+        if (manual) aria += 'סומן ידנית כידוע';
+        else if (done) aria += `הושלם, ${K.stars(s, l.id)} כוכבים`;
+        else if (isNext) aria += 'השיעור הבא';
+        else if (l.side) aria += open ? 'שיעור חדש, פתוח' : 'שיעור חדש, נעול';
+        else aria += open ? 'פתוח' : 'נעול';
+        let extra = '';
+        if (manual) extra = '<span class="k-tag k-known">יודע</span><span class="k-sub">סומן ידנית</span>';
+        else if (done) extra = stars(K.stars(s, l.id));
+        else {
+          if (isNext) extra = '<span class="k-tag">הבא בתור</span>';
+          else if (l.side) extra = '<span class="k-tag k-new">חדש</span>';
+          if (!open) {
+            const sub = l.side && anchor ? `נפתח אחרי שיעור ${anchor.n}` : (nextI != null && idx === nextI + 1 ? 'נפתח אחרי השיעור הקודם' : '');
+            if (sub) extra += `<span class="k-sub">${esc(sub)}</span>`;
+          }
+        }
+        const know = done ? '' : `<div class="k-know">
+            <button type="button" class="k-know-btn" data-know="${esc(l.id)}" aria-label="${esc('אני כבר יודע את זה: ' + l.title)}">אני כבר יודע את זה</button>
+            <button type="button" class="k-know-btn" data-know-to="${esc(l.id)}" aria-label="${esc('סמן את כל השיעורים עד כאן: ' + l.title)}">סמן את כל השיעורים עד כאן</button>
+          </div>`;
+        return `<li class="k-node is-${state}${l.side ? ' is-side' : ''}">
           <button type="button" class="k-node-btn" data-open="${idx}" ${open ? '' : 'aria-disabled="true"'} aria-label="${esc(aria)}">
             <span class="k-badge">${badge}</span>
-            <span class="k-node-t"><b>${esc(l.title)}</b>${done ? stars(K.stars(s, l.id)) : isNext ? '<span class="k-tag">הבא בתור</span>' : open || idx !== nextI + 1 ? '' : '<span class="k-sub">נפתח אחרי השיעור הקודם</span>'}</span>
+            <span class="k-node-t"><b>${esc(l.title)}</b>${extra}</span>
             ${open ? `<span class="k-go">${I.arrow}</span>` : ''}
           </button>
+          ${know}
         </li>`;
       }).join('');
       return `<section class="k-world w-${w.color}" aria-labelledby="kw${w.id}">
@@ -335,13 +380,69 @@
     host.querySelectorAll('[data-open]').forEach((b) => {
       b.onclick = () => {
         const idx = +b.dataset.open;
-        if (!K.unlocked(st(), LESSONS, idx)) { toast('השיעור ייפתח אחרי שתסיימו את השיעור הקודם'); return; }
+        if (!K.unlocked(st(), LESSONS, idx)) {
+          const lesson = LESSONS[idx];
+          const anchor = lesson && lesson.unlockAfter ? LESSONS.find((x) => x.id === lesson.unlockAfter) : null;
+          toast(anchor ? 'השיעור ייפתח אחרי «' + anchor.title + '»' : 'השיעור ייפתח אחרי שתסיימו את השיעור הקודם');
+          return;
+        }
         if (audio()) audio().unlock();
         const from = b.dataset.resume ? KU.resumable() : null;
         KU.open(idx, from && from.idx === idx ? from : null);
       };
     });
+    host.querySelectorAll('[data-know], [data-know-to]').forEach((b) => {
+      b.onclick = () => markLessons(b.dataset.know || b.dataset.knowTo, !!b.dataset.knowTo);
+    });
   };
+
+  /* Mark a lesson, or every lesson up to it on the map, as already known.
+     Confirms first. Queues the same sync deltas as a completion, with r:0. */
+  function askConfirm(message) {
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.className = 'k-modal kids';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-label', 'אישור');
+      el.innerHTML = `<div class="k-modal-card">
+          <p>${esc(message)}</p>
+          <button type="button" class="k-btn" data-ok>כן, סמנו</button>
+          <button type="button" class="k-btn k-ghost" data-no>ביטול</button>
+        </div>`;
+      document.body.appendChild(el);
+      const close = (v) => { document.removeEventListener('keydown', onKey); el.remove(); resolve(v); };
+      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(false); } };
+      document.addEventListener('keydown', onKey);
+      el.querySelector('[data-no]').onclick = () => close(false);
+      el.querySelector('[data-ok]').onclick = () => close(true);
+      el.addEventListener('click', (e) => { if (e.target === el) close(false); });
+      el.querySelector('[data-ok]').focus();
+    });
+  }
+  function countPhrase(n) { return n === 1 ? 'שיעור אחד' : n + ' שיעורים'; }
+  async function markLessons(id, through) {
+    const lesson = LESSONS.find((l) => l.id === id);
+    if (!lesson) return;
+    const pending = () => through ? K.unmarkedThrough(st(), LESSONS, id) : (K.done(st(), id) ? [] : [id]);
+    const ids = pending();
+    if (!ids.length) { toast('השיעורים האלה כבר מסומנים'); return; }
+    const msg = through
+      ? `לסמן ${countPhrase(ids.length)} עד «${lesson.title}» כידועים? בלי כוכבים ובלי נקודות. הסימון נשמר.`
+      : `לסמן את «${lesson.title}» כידוע? בלי כוכבים ובלי נקודות. הסימון נשמר.`;
+    if (!await askConfirm(msg)) return;
+    const deltas = [];
+    pending().forEach((lid) => {
+      const d = K.markKnown(st(), lid);
+      if (d) deltas.push(d);
+    });
+    if (!deltas.length) return;
+    const sync = hp().sync;
+    deltas.forEach((d) => { if (sync && sync.onAdd) sync.onAdd(d.id, d.r, d.t); });
+    save();
+    KU.renderHome();
+    toast(deltas.length === 1 ? 'השיעור סומן כידוע' : 'סומנו ' + deltas.length + ' שיעורים כידועים');
+  }
 
   KU.refresh = function () {
     const shown = (id) => { const el = $(id); return el && !el.hidden; };
@@ -674,7 +775,12 @@
     const r = L.result;
     const titles = { 3: 'מושלם!', 2: 'כל הכבוד!', 1: 'סיימתם את השיעור!' };
     const sub = { 3: 'ענית נכון על הכול כבר בפעם הראשונה.', 2: 'עוד קצת תרגול, ותגיעו לשלושה כוכבים.', 1: 'כל פעם שמתרגלים, האוזן מתחזקת.' };
-    const next = L.idx + 1 < LESSONS.length ? LESSONS[L.idx + 1] : null;
+    let nextIdx = -1;
+    for (let i = L.idx + 1; i < LESSONS.length; i++) {
+      if (!LESSONS[i].side) { nextIdx = i; break; }
+    }
+    const next = nextIdx >= 0 && !K.done(st(), LESSONS[nextIdx].id) ? LESSONS[nextIdx] : null;
+    const opened = r.unlockedNext ? LESSONS.find((l) => l.id === r.unlockedNext) : null;
     const total = L.quizPts + r.bonus;
     return `<div class="k-card k-done">
         <div class="k-burst" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${i < r.stars ? 'on' : ''}" style="--d:${i * 0.18}s">${I.star}</i>`).join('')}</div>
@@ -686,10 +792,10 @@
           <span class="k-pill p-stars"><i>${I.star}</i><b dir="ltr">${L.firstOk}/${L.lesson.quiz.length}</b><span>בפעם הראשונה</span></span>
           ${r.streak ? `<span class="k-pill p-streak"><i>${I.flame}</i><b>${r.streak}</b><span>${r.streak === 1 ? 'יום ברצף' : 'ימים ברצף'}</span></span>` : ''}
         </div>
-        ${r.unlockedNext && next ? `<p class="k-unlock"><span>נפתח שיעור חדש:</span> <b>${esc(next.title)}</b></p>` : ''}
+        ${opened ? `<p class="k-unlock"><span>נפתח שיעור חדש:</span> <b>${esc(opened.title)}</b></p>` : ''}
       </div>
       <div class="k-foot k-foot-col">
-        ${next ? `<button type="button" class="k-btn k-main" data-act="nextlesson">לשיעור הבא<i>${I.arrow}</i></button>` : ''}
+        ${next ? `<button type="button" class="k-btn k-main" data-act="nextlesson" data-next="${nextIdx}">לשיעור הבא<i>${I.arrow}</i></button>` : ''}
         <button type="button" class="k-btn ${next ? 'k-ghost' : 'k-main'}" data-act="home">למסלול</button>
         <button type="button" class="k-btn k-ghost" data-act="again">עוד פעם</button>
       </div>`;
@@ -730,7 +836,7 @@
     if (L.phase === 'quiz') bindQuiz(stage);
     if (L.phase === 'done') {
       const nl = stage.querySelector('[data-act="nextlesson"]');
-      if (nl) nl.onclick = () => KU.open(L.idx + 1);
+      if (nl) nl.onclick = () => KU.open(+nl.dataset.next);
       stage.querySelector('[data-act="home"]').onclick = exitLesson;
       stage.querySelector('[data-act="again"]').onclick = () => KU.open(L.idx);
     }
