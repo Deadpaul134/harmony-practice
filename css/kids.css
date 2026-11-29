@@ -99,7 +99,8 @@ bdi.mt {
 .k-ghost { background: #fff; color: var(--w, var(--k-ink)); border: 2px solid var(--k-line); box-shadow: 0 4px 0 var(--k-line); }
 .k-ghost:active { box-shadow: 0 1px 0 var(--k-line); }
 .k-btn:focus-visible, .k-icon-btn:focus-visible, .k-node-btn:focus-visible, .k-opt:focus-visible,
-.k-sound:focus-visible, .k-play-xl:focus-visible, .k-replay:focus-visible, .kk-k:focus-visible, .k-adv:focus-visible {
+.k-sound:focus-visible, .k-play-xl:focus-visible, .k-replay:focus-visible, .kk-k:focus-visible, .k-adv:focus-visible,
+.k-know-btn:focus-visible {
   outline: 4px solid #23243a; outline-offset: 3px;
 }
 
@@ -162,6 +163,30 @@ bdi.mt {
 .is-locked .k-node-btn { background: #f7f1e7; box-shadow: none; border-style: dashed; cursor: default; }
 .is-locked .k-badge { background: #ece3d5; color: #8a8576; box-shadow: none; }
 .is-locked .k-node-t b { color: #6b6a72; }
+.is-known .k-badge { background: var(--k-good); color: #fff; box-shadow: 0 0 0 2px var(--k-good); }
+.k-tag.k-known { background: var(--k-good); }
+.k-tag.k-new { background: var(--w-fill); color: #fff; }
+.k-know { display: flex; flex-direction: column; gap: 8px; }
+.k-know-btn {
+  font: inherit; font-size: 15px; font-weight: 800; min-height: 44px; padding: 10px 14px;
+  border-radius: 14px; cursor: pointer; text-align: center; line-height: 1.25; touch-action: manipulation;
+  color: var(--w-ink, var(--k-ink)); background: #fff; border: 2px solid var(--k-line);
+  box-shadow: 0 3px 0 var(--k-line);
+}
+.k-know-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--k-line); }
+.k-modal {
+  position: fixed; inset: 0; z-index: 100; background: rgba(35, 36, 58, .48);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 12px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.k-modal-card {
+  width: min(480px, 100%); background: #fff; color: var(--k-ink);
+  border: 2px solid var(--k-line); border-radius: 24px; padding: 18px 16px 16px;
+  box-shadow: 0 8px 0 rgba(35, 36, 58, .18);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.k-modal-card p { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.45; }
+.k-modal-card .k-btn { width: 100%; min-height: 48px; }
 
 .k-stars { display: inline-flex; gap: 2px; }
 .k-stars i { width: 22px; height: 22px; display: block; fill: #e5dccd; }
@@ -292,6 +317,16 @@ h2.k-say { font-weight: 800; }
 .k-chip small { font-size: 13px; color: var(--w-ink); font-weight: 700; direction: rtl; }
 .k-chip small bdi.mt { font-size: 14px; }
 .k-arrow { font-size: 22px; color: var(--w); font-weight: 800; }
+.k-modes { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.k-mode-head, .k-mode-row {
+  display: grid; grid-template-columns: 1.15fr 1fr 1.05fr; gap: 4px; align-items: center; text-align: center;
+}
+.k-mode-head { font-size: 13px; font-weight: 800; color: var(--w); padding: 0 4px; }
+.k-mode-row {
+  min-height: 44px; padding: 6px 4px; border-radius: 12px; background: var(--w-soft);
+  border: 2px solid color-mix(in srgb, var(--w-fill) 45%, transparent); font-size: 15px; font-weight: 800;
+}
+.k-mode-name { color: var(--w-ink); }
 
 .k-roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
 .k-role {

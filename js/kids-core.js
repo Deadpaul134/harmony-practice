@@ -24,17 +24,51 @@
   K.stars = function (st, id) { return Math.max(0, Math.min(K.MAX_STARS, K.entry(st, id).r)); };
   K.done = function (st, id) { return K.entry(st, id).t > 0; };
 
+  /* Side lessons (lesson.side) are off the main path. They unlock from
+     lesson.unlockAfter, render after lesson.after, and never become "הבא בתור". */
   K.unlocked = function (st, lessons, idx) {
-    if (idx <= 0) return true;
-    return K.done(st, lessons[idx - 1].id);
+    const lesson = lessons[idx];
+    if (!lesson) return false;
+    if (lesson.side) return !lesson.unlockAfter || K.done(st, lesson.unlockAfter);
+    for (let i = idx - 1; i >= 0; i--) {
+      if (lessons[i].side) continue;
+      return K.done(st, lessons[i].id);
+    }
+    return true;
   };
 
-  /* first unlocked lesson not completed yet; null when the whole path is done */
+  /* first unlocked main-path lesson not completed yet; null when that path is done.
+     Side lessons are skipped, so they cannot take the place of the next lesson. */
   K.nextIndex = function (st, lessons) {
     for (let i = 0; i < lessons.length; i++) {
+      if (lessons[i].side) continue;
       if (!K.done(st, lessons[i].id)) return K.unlocked(st, lessons, i) ? i : null;
     }
     return null;
+  };
+
+  /* Next main-path lesson after idx, or null. Skips side lessons. */
+  K.nextMainId = function (lessons, idx) {
+    for (let i = idx + 1; i < lessons.length; i++) {
+      if (!lessons[i].side) return lessons[i].id;
+    }
+    return null;
+  };
+
+  /* Map order: main path, with each side lesson inserted after its `after` lesson. */
+  K.displayOrder = function (lessons) {
+    const main = [], sides = [];
+    lessons.forEach(function (l) { (l.side ? sides : main).push(l); });
+    const out = [];
+    const placed = {};
+    main.forEach(function (l) {
+      out.push(l);
+      sides.forEach(function (s) {
+        if (s.after === l.id) { out.push(s); placed[s.id] = true; }
+      });
+    });
+    sides.forEach(function (s) { if (!placed[s.id]) out.push(s); });
+    return out;
   };
 
   K.starsFor = function (firstTryCorrect, total) {
@@ -52,8 +86,9 @@
   };
 
   K.worldSummary = function (st, worlds, lessons) {
+    const ordered = K.displayOrder(lessons);
     return worlds.map(function (w) {
-      const ls = lessons.filter(function (l) { return l.world === w.id; });
+      const ls = ordered.filter(function (l) { return l.world === w.id; });
       const done = ls.filter(function (l) { return K.done(st, l.id); }).length;
       const stars = ls.reduce(function (a, l) { return a + K.stars(st, l.id); }, 0);
       return { world: w, lessons: ls, done: done, stars: stars, maxStars: ls.length * K.MAX_STARS };
@@ -115,7 +150,8 @@
     if (!Array.isArray(st.log)) st.log = [];
     st.log.push({ ts: ts || Date.now(), topic: 'kids', n: total, ok: firstTryCorrect, points: bonus + (quizPoints | 0), bonus: bonus, runBest: 0 });
     if (st.log.length > CORE.LOG_CAP) st.log = st.log.slice(-CORE.LOG_CAP);
-    const unlockedNext = first && idx === wasNext && idx + 1 < lessons.length ? lessons[idx + 1].id : null;
+    const nid = first && idx === wasNext ? K.nextMainId(lessons, idx) : null;
+    const unlockedNext = nid && !K.done(st, nid) ? nid : null;
     return {
       stars: stars, prevStars: prevStars, best: Math.max(stars, prevStars), first: first,
       bonus: bonus, delta: { id: sid, r: dr, t: 1 }, unlockedNext: unlockedNext,
@@ -211,6 +247,42 @@
       s.t = (s.t | 0) + 1;
       deltas.push({ id: sid, r: dr, t: 1 });
     }
+    return deltas;
+  };
+
+  /* Hand-marked as already known. t grows by 1, r stays 0, so it syncs with
+     increment() and stays distinct from a played lesson (those always have
+     1-3 stars). No XP, no streak, no log. A played lesson (t > 0) is left
+     as it was. There is no unmark: stats only grow, and a local decrement
+     would be overwritten by the next sync. */
+  K.manual = function (st, id) {
+    const e = K.entry(st, id);
+    return e.t > 0 && e.r <= 0;
+  };
+  K.markKnown = function (st, id) {
+    if (!id || K.done(st, id)) return null;
+    if (!st.stats || typeof st.stats !== 'object') st.stats = {};
+    const sid = K.statId(id);
+    const s = st.stats[sid] || (st.stats[sid] = { r: 0, t: 0 });
+    s.t = (s.t | 0) + 1;
+    return { id: sid, r: 0, t: 1 };
+  };
+  /* Lesson ids from the start of the map through id, in display order. */
+  K.throughIds = function (lessons, id) {
+    const order = K.displayOrder(lessons);
+    const i = order.findIndex(function (l) { return l.id === id; });
+    if (i < 0) return [];
+    return order.slice(0, i + 1).map(function (l) { return l.id; });
+  };
+  K.unmarkedThrough = function (st, lessons, id) {
+    return K.throughIds(lessons, id).filter(function (lid) { return !K.done(st, lid); });
+  };
+  K.markThrough = function (st, lessons, id) {
+    const deltas = [];
+    K.unmarkedThrough(st, lessons, id).forEach(function (lid) {
+      const d = K.markKnown(st, lid);
+      if (d) deltas.push(d);
+    });
     return deltas;
   };
 

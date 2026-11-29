@@ -264,18 +264,21 @@ check('functions incl. SubV7; substitutes share a function', () => {
 });
 
 /* ---------- lesson structure ---------- */
-check('8 worlds, 30 lessons in curriculum order', () => {
+check('8 worlds, 30 main lessons in curriculum order', () => {
   assert.strictEqual(WORLDS.length, 8);
-  assert.strictEqual(LESSONS.length, 30);
-  const perWorld = WORLDS.map((w) => LESSONS.filter((l) => l.world === w.id).length);
+  const main = LESSONS.filter((l) => !l.side);
+  assert.strictEqual(main.length, 30);
+  assert.strictEqual(LESSONS.length, 31);
+  const perWorld = WORLDS.map((w) => main.filter((l) => l.world === w.id).length);
   assert.deepStrictEqual(perWorld, [5, 3, 5, 3, 2, 3, 5, 4]);
-  LESSONS.forEach((l, i) => {
+  main.forEach((l, i) => {
     assert.strictEqual(l.n, i + 1);
     assert.strictEqual(l.id, 'L' + String(i + 1).padStart(2, '0'));
-    if (i) assert.ok(l.world >= LESSONS[i - 1].world, 'worlds in order');
+    assert.strictEqual(LESSONS[i], l, 'main path stays at the front of the array');
+    if (i) assert.ok(l.world >= main[i - 1].world, 'worlds in order');
   });
   const ids = new Set(LESSONS.map((l) => l.id));
-  assert.strictEqual(ids.size, 30);
+  assert.strictEqual(ids.size, LESSONS.length);
   const colors = new Set(WORLDS.map((w) => w.color));
   assert.strictEqual(colors.size, 8, 'each world has its own colour');
   const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'kids.css'), 'utf8');
@@ -400,6 +403,7 @@ check('try-it targets fit their keyboard and match the named chord', () => {
     if (t.minor) assert.strictEqual(t.target, M.minorScale(t.target.split(' ')[0], t.minor).join(' '), l.id + ' minor scale');
     if (t.colour) assert.strictEqual(t.target, M.scale(t.target.split(' ')[0], t.colour[1]).join(' '), l.id + ' colour scale');
     if (t.colour) assert.strictEqual(M.bare(t.target.split(' ')[0]), t.colour[0]);
+    if (t.modeOf) assert.strictEqual(t.target, M.modeScale(t.modeOf[0], t.modeOf[1], t.modeOf[2]).join(' '), l.id + ' mode scale');
     if (t.holds) assert.ok(M.chordNotes(t.chord).map(M.bare).includes(t.holds), l.id + ' chord holds the melody note');
     if (t.guide) assert.strictEqual(pcs(t.target), pcs(M.guideTones(t.guide)), l.id + ' guide tones of ' + t.guide);
     if (t.replaces) assert.strictEqual(M.chordFunction(t.chord), M.chordFunction(t.replaces), l.id + ' same function');
@@ -552,6 +556,33 @@ check('quiz checks (intervals, chords, functions, keys)', () => {
     }
     if (c.sameFn) optSyms.forEach((o, i) => assert.strictEqual(M.chordFunction(o) === M.chordFunction(c.sameFn), i === q.a, l.id + ' ' + o));
     if (c.story) assert.strictEqual(q.play.prog.split(' ').map((s) => M.chordFunction(s)).join(' '), c.story);
+    if (c.modeChord) {
+      const row = M.modeRows(c.modeChord[0]).find((r) => r.sym === c.modeChord[1]);
+      assert.ok(row, l.id + ' ' + c.modeChord[1]);
+      assert.strictEqual(row.he, c.modeChord[2]);
+      assert.strictEqual(ans, row.he);
+    }
+    if (c.modeName) {
+      const row = M.modeRows(c.modeName[0]).find((r) => r.he === c.modeName[1]);
+      assert.strictEqual(row.sym, c.modeName[2]);
+      assert.strictEqual(row.roman, c.modeName[3]);
+      assert.ok(ans.includes(row.sym) && ans.includes(row.roman), ans);
+    }
+    if (c.modeHear) {
+      const [key, deg, root, sym] = c.modeHear;
+      assert.strictEqual(q.play.chord, sym);
+      assert.strictEqual(q.play.then, M.modeScale(key, deg, root).join(' '));
+      assert.strictEqual(ans, M.modeRows(key)[deg - 1].he);
+    }
+    if (c.modeClash) {
+      const [key, sym, root] = c.modeClash;
+      const row = M.modeRows(key).find((r) => r.sym === sym);
+      const right = M.modeScale(key, row.degree, root);
+      assert.strictEqual(q.play.chord, sym);
+      assert.strictEqual(M.bare(q.play.then.split(' ')[0]), M.bare(root));
+      assert.notStrictEqual(pcs(q.play.then), pcs(right.join(' ')));
+      assert.ok(ans.startsWith('לא'), ans);
+    }
     n++;
   }
   assert.ok(n >= 85, 'checked quiz questions: ' + n);
@@ -721,7 +752,7 @@ check('totals and world summary', () => {
   K.finishLesson(s, LESSONS, 'L01', 4, 4, 0, TS);
   K.finishLesson(s, LESSONS, 'L02', 3, 4, 0, TS);
   const t = K.totals(s, LESSONS);
-  assert.deepStrictEqual([t.stars, t.done, t.maxStars, t.count], [5, 2, 90, 30]);
+  assert.deepStrictEqual([t.stars, t.done, t.maxStars, t.count], [5, 2, 93, 31]);
   const w = K.worldSummary(s, WORLDS, LESSONS);
   assert.strictEqual(w[0].done, 2);
   assert.strictEqual(w[1].done, 0);
@@ -961,6 +992,158 @@ check('restore link marks lessons 1..N done once, monotonic, capped, no XP', () 
   assert.ok(K.unlocked(re, LESSONS, 13));
   assert.deepStrictEqual(re.stats[K.statId(LESSONS[2].id)], { r: 3, t: 2 });
   assert.strictEqual(K.restoreUpTo(re, LESSONS, 13).length, 0); // second run is a no-op
+});
+
+check('each diatonic chord is the mode on that degree', () => {
+  assert.deepStrictEqual(M.modeRows('C').map((r) => [r.roman, r.sym, r.he]), [
+    ['Imaj7', 'Cmaj7', 'יוני'],
+    ['II-7', 'D-7', 'דורי'],
+    ['III-7', 'E-7', 'פריגי'],
+    ['IVmaj7', 'Fmaj7', 'לידי'],
+    ['V7', 'G7', 'מיקסולידי'],
+    ['VI-7', 'A-7', 'אאולי'],
+    ['VII-7b5', 'B-7b5', 'לוקרי'],
+  ]);
+  for (const key of ['C', 'G', 'F']) {
+    M.modeRows(key).forEach((row) => {
+      const sc = M.modeScale(key, row.degree, row.root + '4').slice(0, 7);
+      assert.deepStrictEqual(sc.filter((_, i) => i % 2 === 0).map(M.bare), M.chordNotes(row.sym, 4).map(M.bare), key + ' ' + row.sym);
+      assert.strictEqual(pcs(sc.join(' ')), pcs(M.majorScale(key + '4').slice(0, 7)), key + ' mode ' + row.degree + ' is the parent scale');
+    });
+  }
+  const g = M.modeRows('G'), f = M.modeRows('F');
+  assert.strictEqual(g[4].sym, 'D7');
+  assert.strictEqual(g[4].he, 'מיקסולידי');
+  assert.ok(M.modeScale('G', 5, 'D4').includes('F#4'), 'G major mixolydian is not all white keys');
+  assert.strictEqual(f[4].sym, 'C7');
+  assert.ok(M.modeScale('F', 5, 'C4').includes('Bb4'));
+  const ev = M.events({ chord: 'D-7', oct: 4, then: M.modeScale('C', 2, 'D4').join(' ') });
+  assert.strictEqual(ev.events[0].midis.length, 4);
+  assert.ok(ev.events.slice(1).every((e) => e.midis.length === 1));
+});
+
+check('L31 connects chords to modes and stays beside the path', () => {
+  const l = byId('L31');
+  assert.strictEqual(l.id, 'L31');
+  assert.strictEqual(l.n, 31);
+  assert.strictEqual(l.side, true);
+  assert.strictEqual(l.world, 4);
+  assert.strictEqual(l.after, 'L14');
+  assert.strictEqual(l.unlockAfter, 'L14');
+  assert.strictEqual(l.title, 'כל אקורד הוא מודוס');
+  assert.strictEqual(l.learn[2].fig.modeKey, 'C');
+  assert.strictEqual(LESSONS[13].id, 'L14');
+  assert.strictEqual(LESSONS[14].id, 'L15');
+  assert.strictEqual(LESSONS[30].id, 'L31');
+  const order = K.displayOrder(LESSONS).map((x) => x.id);
+  const i14 = order.indexOf('L14');
+  assert.deepStrictEqual(order.slice(i14, i14 + 4), ['L14', 'L31', 'L15', 'L16']);
+  assert.deepStrictEqual(K.worldSummary(fresh(), WORLDS, LESSONS)[3].lessons.map((x) => x.id), ['L14', 'L31', 'L15', 'L16']);
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8');
+  assert.ok(ui.includes('modeKey'), 'the mode table is rendered');
+  assert.ok(ui.includes('>חדש<') || ui.includes('k-new">חדש'), 'new tag');
+  // hear: chord then its mode, arpeggio vs scale, and one wrong mode
+  const hears = l.hear.map((h) => h.play);
+  assert.strictEqual(hears[0].chord, 'Cmaj7');
+  assert.strictEqual(hears[0].then, M.modeScale('C', 1, 'C4').join(' '));
+  assert.strictEqual(hears[1].chord, 'D-7');
+  assert.strictEqual(hears[1].how, 'up');
+  assert.strictEqual(hears[2].n, M.modeScale('C', 2, 'D4').join(' '));
+  assert.strictEqual(hears[4].then, M.modeScale('C', 5, 'G3').join(' '));
+  assert.notStrictEqual(pcs(hears[5].then), pcs(M.modeScale('C', 5, 'G3').join(' ')));
+  assert.ok(hears[5].then.includes('Bb3'));
+});
+
+check('side lesson does not take הבא בתור or block the main path', () => {
+  const s = fresh();
+  assert.strictEqual(K.unlocked(s, LESSONS, 30), false);
+  assert.strictEqual(K.nextIndex(s, LESSONS), 0);
+  for (let i = 0; i < 13; i++) K.finishLesson(s, LESSONS, LESSONS[i].id, 4, 4, 0, TS);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L14');
+  assert.strictEqual(K.unlocked(s, LESSONS, 30), false);
+  assert.strictEqual(K.unlocked(s, LESSONS, 14), false);
+  const r = K.finishLesson(s, LESSONS, 'L14', 4, 5, 0, TS);
+  assert.strictEqual(r.unlockedNext, 'L15');
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L15');
+  assert.strictEqual(K.unlocked(s, LESSONS, 30), true);
+  assert.strictEqual(K.unlocked(s, LESSONS, 15), false);
+  const side = K.finishLesson(s, LESSONS, 'L31', 5, 5, 0, TS);
+  assert.strictEqual(side.unlockedNext, null);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L15');
+  const done = fresh();
+  for (let i = 0; i < 30; i++) K.finishLesson(done, LESSONS, LESSONS[i].id, 3, 4, 0, TS);
+  assert.strictEqual(K.nextIndex(done, LESSONS), null);
+  assert.strictEqual(K.done(done, 'L31'), false);
+  assert.strictEqual(K.unlocked(done, LESSONS, 30), true);
+  assert.strictEqual(K.finishLesson(done, LESSONS, 'L30', 4, 5, 0, TS).unlockedNext, null);
+});
+
+check('mark known: t+1 and r+0, no XP, unlocks the next, leaves a played lesson', () => {
+  const s = fresh();
+  const streak = JSON.stringify(s.streak);
+  const d = K.markKnown(s, 'L01');
+  assert.deepStrictEqual(d, { id: 'kids-L01', r: 0, t: 1 });
+  assert.deepStrictEqual(s.stats['kids-L01'], { r: 0, t: 1 });
+  assert.strictEqual(s.points, 0);
+  assert.strictEqual(s.log.length, 0);
+  assert.strictEqual(JSON.stringify(s.streak), streak);
+  assert.strictEqual(K.done(s, 'L01'), true);
+  assert.strictEqual(K.manual(s, 'L01'), true);
+  assert.strictEqual(K.stars(s, 'L01'), 0);
+  assert.strictEqual(K.unlocked(s, LESSONS, 1), true);
+  assert.strictEqual(K.nextIndex(s, LESSONS), 1);
+  assert.strictEqual(K.markKnown(s, 'L01'), null, 'second mark is a no-op');
+  assert.deepStrictEqual(s.stats['kids-L01'], { r: 0, t: 1 });
+  K.finishLesson(s, LESSONS, 'L02', 4, 4, 0, TS);
+  const played = JSON.parse(JSON.stringify(s.stats['kids-L02']));
+  assert.strictEqual(K.manual(s, 'L02'), false);
+  assert.strictEqual(K.markKnown(s, 'L02'), null);
+  assert.deepStrictEqual(s.stats['kids-L02'], played);
+  // playing a hand-marked lesson later earns real stars, as a replay
+  const replay = K.finishLesson(s, LESSONS, 'L01', 4, 4, 0, TS);
+  assert.strictEqual(replay.first, false);
+  assert.strictEqual(replay.stars, 3);
+  assert.strictEqual(K.stars(s, 'L01'), 3);
+  assert.strictEqual(K.manual(s, 'L01'), false);
+  assert.strictEqual(replay.bonus, K.XP.lessonReplay + 3 * K.XP.perNewStar);
+  // two devices both mark: still manual. A play plus a mark keeps the stars.
+  assert.strictEqual(K.manual({ stats: { 'kids-L03': { r: 0, t: 2 } } }, 'L03'), true);
+  assert.strictEqual(K.manual({ stats: { 'kids-L03': { r: 2, t: 2 } } }, 'L03'), false);
+  assert.strictEqual(K.stars({ stats: { 'kids-L03': { r: 2, t: 2 } } }, 'L03'), 2);
+});
+
+check('mark through follows the map, skips played lessons, and syncs r:0', () => {
+  const s = fresh();
+  K.finishLesson(s, LESSONS, 'L01', 2, 4, 0, TS);
+  const pts = s.points;
+  const up14 = K.markThrough(s, LESSONS, 'L14');
+  assert.strictEqual(up14.length, 13);
+  assert.ok(up14.every((d) => d.r === 0 && d.t === 1));
+  assert.ok(!up14.some((d) => d.id === 'kids-L01' || d.id === 'kids-L31'));
+  assert.strictEqual(K.manual(s, 'L14'), true);
+  assert.strictEqual(K.stars(s, 'L01'), 1);
+  assert.strictEqual(K.done(s, 'L31'), false);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L15');
+  assert.strictEqual(s.points, pts);
+  const up15 = K.markThrough(s, LESSONS, 'L15');
+  assert.deepStrictEqual(up15.map((d) => d.id), ['kids-L31', 'kids-L15']);
+  assert.strictEqual(K.markThrough(s, LESSONS, 'L15').length, 0);
+  assert.strictEqual(s.points, pts);
+  assert.strictEqual(s.log.length, 1, 'only the played lesson wrote a log entry');
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8');
+  assert.ok(ui.includes('אני כבר יודע את זה'));
+  assert.ok(ui.includes('סמן את כל השיעורים עד כאן'));
+  assert.ok(ui.includes('סומן ידנית'));
+  assert.ok(ui.includes('k-known">יודע'));
+  assert.ok(/K\.markKnown\(/.test(ui));
+  assert.ok(/onAdd\(d\.id, d\.r, d\.t\)/.test(ui), 'mark queues the same sync delta');
+  assert.strictEqual(K.unmarkKnown, undefined);
+  assert.ok(!/data-unknow|בטל את הסימון/.test(ui), 'no cross-device unmark');
+});
+
+check('service worker is ha-v10', () => {
+  const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  assert.ok(sw.includes('VERSION = "ha-v10"'));
 });
 
 console.log(`\n${passed} kids checks passed`);
