@@ -884,13 +884,13 @@
       hear: [
         { label: 'יוני אחרי {Cmaj7}', play: { chord: 'Cmaj7', oct: 4, then: ION_C } },
         { label: 'ארפג׳יו של {D-7}', play: { chord: 'D-7', how: 'up', oct: 4 } },
-        { label: 'דורי מ־{D}: המודוס', play: { n: DOR_D } },
+        { label: 'המודוס: דורי מ־{D}', play: { n: DOR_D } },
         { label: 'הדורי אחרי {D-7}', play: { chord: 'D-7', oct: 4, then: DOR_D } },
         { label: 'מיקסולידי מתאים ל־{G7}', play: { chord: 'G7', oct: 3, then: MIX_G } },
         { label: 'דורי לא מתאים ל־{G7}', play: { chord: 'G7', oct: 3, then: DOR_G } },
       ],
       try: [
-        { p: 'נגנו את המודוס של {D-7}: דורי מ־{D} עד {D}.', target: DOR_D, mode: 'seq', range: 'D4 D5', modeOf: ['C', 2, 'D4'] },
+        { p: 'נגן את המודוס של {D-7}: דורי מ־{D} עד {D}', target: DOR_D, mode: 'seq', range: 'D4 D5', modeOf: ['C', 2, 'D4'] },
         { p: 'ל־{G7} נגנו את המודוס מהשורש {G}: מיקסולידי.', target: MIX_G, mode: 'seq', range: 'G3 G4', modeOf: ['C', 5, 'G3'] },
         { p: 'ב־{F}, {V7} הוא {C7}. נגנו מיקסולידי מ־{C}.', target: MIX_C, mode: 'seq', range: 'C4 C5', modeOf: ['F', 5, 'C4'] },
       ],

@@ -321,7 +321,7 @@
     }
     const doneLine2 = next || side ? '' : '<p class="lbl" style="margin-top:var(--s4);font-size:var(--t2)">סיימתם את המסלול.</p>';
     return `<header class="top"><span class="k" style="font-size:var(--t3)">הרמונה</span><button type="button" class="ib" data-settings aria-label="הגדרות">${SVG.gear}</button></header>
-      <main class="pad wrap" style="padding-bottom:var(--s4)">
+      <main class="pad" style="padding-bottom:var(--s4)">
         <p class="lbl" style="margin-top:var(--s2)">המסלול · אתם כאן</p>
         <div class="hero"><span class="h">${heroW.id}</span><div style="padding-bottom:var(--s2)"><p class="k" style="font-size:var(--t4)">עולם</p><p style="font-size:var(--t3)">${esc(heroW.title)}</p></div></div>
         <p class="lbl" style="margin-top:var(--s3);font-size:var(--t2)">${tot.done} מתוך ${tot.count} שיעורים הושלמו${knownBit}</p>
@@ -613,9 +613,8 @@
   function learnHTML() {
     const scr = L.lesson.learn[L.i];
     const parts = splitSay(scr.t);
-    const long = plain(parts.title).length > 28;
     return `<div class="task"><p class="step">מבינים · ${L.i + 1} מתוך ${L.lesson.learn.length}</p>
-      <h1 class="${long ? 'long' : ''}" tabindex="-1" data-focus>${rich(parts.title)}</h1>
+      <h1 tabindex="-1" data-focus>${rich(parts.title)}</h1>
       ${parts.body ? `<p class="body">${rich(parts.body)}</p>` : ''}
       ${figure(scr.fig)}</div>${footNext('הבא')}`;
   }
@@ -637,12 +636,13 @@
     let head;
     if (t.modeOf) {
       const he = M.MODE_HE[t.modeOf[1] - 1];
-      const lead = t.p.split(he)[0].replace(/:\s*$/, '');
-      const rest = t.p.slice(t.p.indexOf(he) + he.length).replace(/^[:\s]+/, '');
+      const at = t.p.indexOf(he);
+      const lead = at < 0 ? t.p : t.p.slice(0, at);
+      let rest = at < 0 ? '' : t.p.slice(at + he.length).replace(/^[:\s]+/, '').trim();
+      if (rest === '.') rest = '';
       head = `<p class="lead">${rich(lead)}</p><h1 style="font-size:var(--t5);line-height:1;margin-top:var(--s1)" tabindex="-1" data-focus>${esc(he)}</h1>${rest ? `<p class="body" style="margin-top:var(--s1)">${rich(rest)}</p>` : ''}`;
     } else {
-      const long = plain(t.p).length > 32;
-      head = `<h1 class="${long ? 'long' : ''}" tabindex="-1" data-focus>${rich(t.p)}</h1>`;
+      head = `<h1 tabindex="-1" data-focus>${rich(t.p)}</h1>`;
     }
     const dots = t.mode === 'one' ? '' : `<div class="dots" role="progressbar" aria-label="צלילים שנוגנו" aria-valuenow="0" aria-valuemax="${notes.length}">${notes.map(() => '<i></i>').join('')}</div><p class="dotsl">0 מתוך ${notes.length} צלילים</p>`;
     return `<div class="task"><p class="step">מנסים · ${L.i + 1} מתוך ${L.lesson.try.length}</p>${head}${dots}<div class="k-kb-host"></div><p class="k-fb" role="status" aria-live="polite"></p></div>
@@ -739,9 +739,8 @@
   function quizHTML() {
     const q = L.lesson.quiz[L.i];
     const qs = quizState();
-    const long = plain(q.q).length > 36;
     return `<div class="task"><p class="step">חידון · ${L.i + 1} מתוך ${L.lesson.quiz.length}</p>
-      <h1 class="${long ? 'long' : ''}" tabindex="-1" data-focus>${rich(q.q)}</h1>
+      <h1 tabindex="-1" data-focus>${rich(q.q)}</h1>
       ${q.play ? `<button type="button" class="replay" data-act="replay" aria-pressed="false">${SVG.play}<span>שמעו שוב</span></button>` : ''}
       <div class="ql" role="group" aria-label="תשובות">${qs.order.map((oi) =>
         `<button type="button" class="qa" data-o="${oi}">${rich(q.opts[oi])}</button>`).join('')}</div>
