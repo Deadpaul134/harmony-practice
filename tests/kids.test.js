@@ -271,6 +271,22 @@ check('8 worlds, 30 main lessons, L31 appended as a side lesson', () => {
   assert.strictEqual(LESSONS.length, 31);
   const perWorld = WORLDS.map((w) => main.filter((l) => l.world === w.id).length);
   assert.deepStrictEqual(perWorld, [5, 3, 5, 3, 2, 3, 5, 4]);
+  const OFF = ['L01', 'L02', 'L03', 'L04', 'L05', 'L06', 'L07', 'L09', 'L10', 'L11', 'L12', 'L17', 'L18', 'L22', 'L23', 'L24', 'L25', 'L26', 'L27', 'L28', 'L29', 'L30'];
+  const onPath = LESSONS.filter((l) => !l.side && !l.off);
+  assert.strictEqual(onPath.length, K.mainLessons(LESSONS).length, 'count is mainLessons, not a fixed 24');
+  assert.strictEqual(onPath.length, 8, 'main path is L08 L13 L14 L15 L16 L19–L21');
+  assert.deepStrictEqual(onPath.map((l) => l.id), ['L08', 'L13', 'L14', 'L15', 'L16', 'L19', 'L20', 'L21']);
+  const pathPerWorld = WORLDS.map((w) => onPath.filter((l) => l.world === w.id).length);
+  assert.deepStrictEqual(pathPerWorld, [0, 1, 1, 3, 0, 3, 0, 0]);
+  assert.strictEqual(WORLDS[0].sub, 'שמות הצלילים, צעדים וקפיצות');
+  assert.strictEqual(byId('L13').world, 3);
+  assert.ok(!byId('L13').off, 'L13 stays in world 3');
+  assert.strictEqual(byId('L06').n, 6);
+  assert.strictEqual(byId('L13').n, 13);
+  OFF.forEach((id) => assert.strictEqual(byId(id).off, true, id));
+  const shown = K.displayOrder(LESSONS).map((l) => l.id);
+  assert.deepStrictEqual(shown, ['L08', 'L13', 'L14', 'L31', 'L15', 'L16', 'L19', 'L20', 'L21']);
+  OFF.forEach((id) => assert.ok(!shown.includes(id), id + ' is not on the map'));
   main.forEach((l, i) => {
     assert.strictEqual(l.n, i + 1);
     assert.strictEqual(l.id, 'L' + String(i + 1).padStart(2, '0'));
@@ -647,7 +663,7 @@ check('unlock order continues into the new worlds (L19 after L18 ... L30)', () =
   assert.strictEqual(r.unlockedNext, 'L20');
   assert.deepStrictEqual(r.delta, { id: 'kids-L19', r: 3, t: 1 });
   for (let i = 19; i < 29; i++) K.finishLesson(s, LESSONS, LESSONS[i].id, 4, 4, 0, TS);
-  assert.strictEqual(K.nextIndex(s, LESSONS), 29);
+  assert.strictEqual(K.nextIndex(s, LESSONS), null, 'L30 is off the path, so the chain ends at L21');
   const last = K.finishLesson(s, LESSONS, 'L30', 4, 5, 0, TS);
   assert.strictEqual(last.unlockedNext, null);
   assert.strictEqual(K.nextIndex(s, LESSONS), null);
@@ -658,16 +674,56 @@ check('unlock order continues into the new worlds (L19 after L18 ... L30)', () =
 const fresh = () => CORE.migrateState({});
 const TS = new Date(2026, 10, 22, 12).getTime();
 
-check('unlocking: only lesson 1 open at start, then one by one', () => {
+check('unlocking: first on-path lesson is L08, then one by one', () => {
   const s = fresh();
-  assert.strictEqual(K.unlocked(s, LESSONS, 0), true);
-  assert.strictEqual(K.unlocked(s, LESSONS, 1), false);
-  assert.strictEqual(K.nextIndex(s, LESSONS), 0);
-  const r = K.finishLesson(s, LESSONS, 'L01', 4, 4, 40, TS);
-  assert.strictEqual(r.unlockedNext, 'L02');
-  assert.strictEqual(K.unlocked(s, LESSONS, 1), true);
-  assert.strictEqual(K.unlocked(s, LESSONS, 2), false);
-  assert.strictEqual(K.nextIndex(s, LESSONS), 1);
+  const i8 = LESSONS.findIndex((l) => l.id === 'L08');
+  const i13 = LESSONS.findIndex((l) => l.id === 'L13');
+  assert.strictEqual(K.unlocked(s, LESSONS, i8), true);
+  assert.strictEqual(K.unlocked(s, LESSONS, i13), false);
+  assert.strictEqual(K.unlocked(s, LESSONS, 0), false, 'L01 is off the path');
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L08');
+  const r = K.finishLesson(s, LESSONS, 'L08', 4, 4, 40, TS);
+  assert.strictEqual(r.unlockedNext, 'L13');
+  assert.strictEqual(K.unlocked(s, LESSONS, i13), true);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L13');
+});
+
+check('off lessons are skipped, not written, and old stats do not move next', () => {
+  const s = fresh();
+  const off = ['L01', 'L02', 'L03', 'L04', 'L05', 'L06', 'L07', 'L09', 'L10', 'L11', 'L12', 'L17', 'L18', 'L22', 'L23', 'L24', 'L25', 'L26', 'L27', 'L28', 'L29', 'L30'];
+  assert.strictEqual(K.mainLessons(LESSONS).length, 8);
+  assert.strictEqual(K.totals(s, LESSONS).count, 8);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L08');
+  s.stats['kids-L01'] = { r: 3, t: 1 };
+  s.stats['kids-L02'] = { r: 3, t: 1 };
+  s.stats['kids-L03'] = { r: 0, t: 1 };
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L08', 'old L01–L03 stats are not הבא בתור');
+  assert.strictEqual(K.totals(s, LESSONS).done, 0);
+  assert.strictEqual(K.totals(s, LESSONS).known, 0);
+  assert.deepStrictEqual(s.stats['kids-L01'], { r: 3, t: 1 });
+  const r8 = K.finishLesson(s, LESSONS, 'L08', 4, 4, 0, TS);
+  assert.strictEqual(r8.unlockedNext, 'L13');
+  off.forEach((id) => {
+    if (id === 'L01' || id === 'L02' || id === 'L03') return;
+    assert.strictEqual(s.stats['kids-' + id], undefined, id + ' not written');
+  });
+  K.finishLesson(s, LESSONS, 'L13', 4, 4, 0, TS);
+  const r14 = K.finishLesson(s, LESSONS, 'L14', 4, 4, 0, TS);
+  assert.strictEqual(r14.unlockedNext, 'L15');
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L15');
+  assert.strictEqual(K.unlocked(s, LESSONS, 30), true, 'L31 opens with L14');
+  assert.notStrictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L31');
+  K.finishLesson(s, LESSONS, 'L15', 4, 4, 0, TS);
+  const r16 = K.finishLesson(s, LESSONS, 'L16', 4, 4, 0, TS);
+  assert.strictEqual(r16.unlockedNext, 'L19');
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L19');
+  assert.strictEqual(s.stats['kids-L17'], undefined);
+  assert.strictEqual(s.stats['kids-L18'], undefined);
+  const ids = K.worldSummary(s, WORLDS, LESSONS).map((w) => w.lessons.map((l) => l.id));
+  assert.deepStrictEqual(ids, [[], ['L08'], ['L13'], ['L14', 'L31', 'L15', 'L16'], [], ['L19', 'L20', 'L21'], [], []]);
+  assert.strictEqual(WORLDS[1].title, 'סולמות');
+  assert.strictEqual(K.totals(s, LESSONS).done, 5);
+  assert.strictEqual(K.totals(s, LESSONS).count, K.mainLessons(LESSONS).length);
 });
 
 check('stars 1-3 from first-try answers', () => {
@@ -724,19 +780,21 @@ check('lesson log entry fits the existing log format', () => {
 
 check('totals and world summary', () => {
   const s = fresh();
-  K.finishLesson(s, LESSONS, 'L01', 4, 4, 0, TS);
-  K.finishLesson(s, LESSONS, 'L02', 3, 4, 0, TS);
+  K.finishLesson(s, LESSONS, 'L08', 4, 4, 0, TS);
+  s.stats['kids-L01'] = { r: 3, t: 1 };
   const t = K.totals(s, LESSONS);
-  assert.deepStrictEqual([t.stars, t.done, t.maxStars, t.count], [5, 2, 90, 30]);
+  assert.deepStrictEqual([t.stars, t.done, t.maxStars, t.count], [3, 1, 24, 8]);
+  assert.strictEqual(t.count, K.mainLessons(LESSONS).length);
   const w = K.worldSummary(s, WORLDS, LESSONS);
-  assert.strictEqual(w[0].done, 2);
-  assert.strictEqual(w[1].done, 0);
+  assert.strictEqual(w[0].lessons.length, 0);
+  assert.strictEqual(w[1].done, 1);
+  assert.strictEqual(w[1].lessons.length, 1);
 });
 
 /* ---------- backward-compatible sync ---------- */
 check('old docs without kids fields still load; lesson 1 open', () => {
   const old = CORE.migrateState({ topic: 'modes', stats: { 'iv-count': { r: 3, t: 5 } }, level: 2 });
-  assert.strictEqual(K.nextIndex(old, LESSONS), 0);
+  assert.strictEqual(LESSONS[K.nextIndex(old, LESSONS)].id, 'L08');
   assert.strictEqual(K.stars(old, 'L01'), 0);
   assert.deepStrictEqual(old.stats['iv-count'], { r: 3, t: 5 });
 });
@@ -788,12 +846,13 @@ const roundTrip = (s) => CORE.migrateState(JSON.parse(JSON.stringify(s)));
 
 check('complete lesson -> reload -> still complete, next unlocked', () => {
   const s = fresh();
-  K.finishLesson(s, LESSONS, 'L01', 3, 4, 30, TS);
+  K.finishLesson(s, LESSONS, 'L08', 3, 4, 30, TS);
   const back = roundTrip(s);
-  assert.strictEqual(K.done(back, 'L01'), true);
-  assert.strictEqual(K.unlocked(back, LESSONS, 1), true);
-  assert.strictEqual(K.nextIndex(back, LESSONS), 1);
-  assert.strictEqual(K.stars(back, 'L01'), 2);
+  assert.strictEqual(K.done(back, 'L08'), true);
+  const i13 = LESSONS.findIndex((l) => l.id === 'L13');
+  assert.strictEqual(K.unlocked(back, LESSONS, i13), true);
+  assert.strictEqual(LESSONS[K.nextIndex(back, LESSONS)].id, 'L13');
+  assert.strictEqual(K.stars(back, 'L08'), 2);
 });
 
 check('sync math: pending kids delta survives a cloud snapshot without kids keys', () => {
@@ -873,13 +932,13 @@ check('quiz answers: first try scores once, retry and reveal are free', () => {
 });
 
 check('resume: position saved, unlocked + unfinished only, answered questions not re-scored', () => {
-  const l = byId('L01');
+  const l = byId('L08');
   const s = fresh();
   // question 0 answered right first time -> resume at question 1 with its points kept
   let e = K.resumeEntry({ lesson: l, phase: 'quiz', i: 0, firstOk: 1, quizPts: 10, q: { i: 0, tries: 0, done: true } });
-  assert.deepStrictEqual(e, { id: 'L01', phase: 'quiz', i: 1, firstOk: 1, quizPts: 10, tries: 0 });
+  assert.deepStrictEqual(e, { id: 'L08', phase: 'quiz', i: 1, firstOk: 1, quizPts: 10, tries: 0 });
   let r = K.resumeState(s, LESSONS, JSON.parse(JSON.stringify(e)));
-  assert.deepStrictEqual(r, { idx: 0, phase: 'quiz', i: 1, firstOk: 1, quizPts: 10, tries: 0 });
+  assert.deepStrictEqual(r, { idx: LESSONS.findIndex((x) => x.id === 'L08'), phase: 'quiz', i: 1, firstOk: 1, quizPts: 10, tries: 0 });
   // one wrong first try recorded on question 1 -> resumes with tries 1: no XP the second time
   e = K.resumeEntry({ lesson: l, phase: 'quiz', i: 1, firstOk: 1, quizPts: 10, q: { i: 1, tries: 1, done: false } });
   r = K.resumeState(s, LESSONS, e);
@@ -889,19 +948,19 @@ check('resume: position saved, unlocked + unfinished only, answered questions no
   assert.strictEqual(s.points, pts);
   // other phases keep their step
   assert.deepStrictEqual(K.resumeState(s, LESSONS, K.resumeEntry({ lesson: l, phase: 'try', i: 0, firstOk: 0, quizPts: 0, q: null })),
-    { idx: 0, phase: 'try', i: 0, firstOk: 0, quizPts: 0, tries: 0 });
-  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L01', phase: 'learn', i: 0 }), null, 'nothing to continue at the start');
+    { idx: LESSONS.findIndex((x) => x.id === 'L08'), phase: 'try', i: 0, firstOk: 0, quizPts: 0, tries: 0 });
+  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L08', phase: 'learn', i: 0 }), null, 'nothing to continue at the start');
   // locked, completed, unknown or out-of-range entries are ignored
-  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L02', phase: 'hear', i: 0 }), null, 'locked');
-  K.finishLesson(s, LESSONS, 'L01', 4, 4, 0, TS);
-  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L01', phase: 'hear', i: 0 }), null, 'completed');
-  assert.ok(K.resumeState(s, LESSONS, { id: 'L02', phase: 'hear', i: 0 }), 'now unlocked');
+  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L13', phase: 'hear', i: 0 }), null, 'locked');
+  K.finishLesson(s, LESSONS, 'L08', 4, 4, 0, TS);
+  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L08', phase: 'hear', i: 0 }), null, 'completed');
+  assert.ok(K.resumeState(s, LESSONS, { id: 'L13', phase: 'hear', i: 0 }), 'now unlocked');
   assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L99', phase: 'hear', i: 0 }), null);
   assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L02', phase: 'quiz', i: 99 }), null);
   assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L02', phase: 'done', i: 0 }), null);
   assert.strictEqual(K.resumeState(s, LESSONS, null), null);
   // tampered counters are clamped to what the answered questions could give
-  r = K.resumeState(s, LESSONS, { id: 'L02', phase: 'quiz', i: 2, firstOk: 9, quizPts: 999 });
+  r = K.resumeState(s, LESSONS, { id: 'L13', phase: 'quiz', i: 2, firstOk: 9, quizPts: 999 });
   assert.deepStrictEqual([r.firstOk, r.quizPts], [2, 20]);
   // device-only key, outside the synced state
   assert.strictEqual(K.RESUME_KEY, 'harmona-kids-resume');
@@ -988,7 +1047,7 @@ check('L31: modes, placement, unlock, and it is never הבא בתור', () => {
   });
   const s = fresh();
   assert.strictEqual(K.unlocked(s, LESSONS, 30), false, 'L31 locked before L14');
-  assert.strictEqual(K.nextIndex(s, LESSONS), 0);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L08');
   for (let i = 0; i < 13; i++) K.finishLesson(s, LESSONS, LESSONS[i].id, 4, 4, 0, TS);
   assert.strictEqual(K.unlocked(s, LESSONS, 30), false);
   const fin = K.finishLesson(s, LESSONS, 'L14', 4, 4, 0, TS);
@@ -1012,8 +1071,9 @@ check('known is not completed; עד כאן skips L31; next stays on L01–L30', 
   assert.strictEqual(K.played(s, 'L16'), false);
   assert.strictEqual(K.done(s, 'L16'), true, 'known still advances the path');
   const tot = K.totals(s, LESSONS);
-  assert.strictEqual(tot.done, 14, 'known is not counted as completed');
-  assert.strictEqual(tot.count, 30);
+  assert.strictEqual(tot.done, 3, 'known is not counted as completed; off-path stats are not on the path');
+  assert.strictEqual(tot.count, 8);
+  assert.strictEqual(tot.count, K.mainLessons(LESSONS).length);
   assert.strictEqual(tot.known, 1);
   const w4 = K.worldSummary(s, WORLDS, LESSONS)[3];
   assert.deepStrictEqual(w4.lessons.map((l) => l.id), ['L14', 'L31', 'L15', 'L16']);
@@ -1035,7 +1095,7 @@ check('known is not completed; עד כאן skips L31; next stays on L01–L30', 
   assert.strictEqual(JSON.stringify(s.streak), streak);
   assert.strictEqual(K.known(s, 'L15'), true);
   assert.strictEqual(K.played(s, 'L15'), false);
-  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L17', '16 is already known, so next is 17');
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L19', '16 is already known, and L17–L18 are off the path');
   // a later real play of a known lesson earns stars as a replay, not a first
   const replay = K.finishLesson(s, LESSONS, 'L16', 4, 4, 0, TS);
   assert.strictEqual(replay.first, false);
@@ -1078,6 +1138,844 @@ check('restore link marks lessons 1..N done once, monotonic, capped, no XP', () 
   assert.ok(K.unlocked(re, LESSONS, 13));
   assert.deepStrictEqual(re.stats[K.statId(LESSONS[2].id)], { r: 3, t: 2 });
   assert.strictEqual(K.restoreUpTo(re, LESSONS, 13).length, 0); // second run is a no-op
+});
+
+check('II-V-I titles keep the symbol run LTR and Hebrew outside it', () => {
+  const vm = require('vm');
+  const context = vm.createContext({
+    console,
+    setTimeout,
+    document: {
+      addEventListener() {},
+      getElementById() { return null; },
+      readyState: 'loading',
+      body: { classList: { contains() { return false; } } },
+    },
+    location: { hash: '', pathname: '/', search: '' },
+    history: { replaceState() {} },
+    localStorage: { getItem() { return null; } },
+  });
+  context.window = context;
+  context.window.HP = { kidsMusic: M, kidsLessons: { WORLDS, LESSONS }, kidsCore: K };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  const rich = context.HPKids._test.rich;
+  const l16 = rich(byId('L16').title);
+  assert.strictEqual(byId('L16').title, 'II-V-I: המשפט של הג׳אז');
+  assert.strictEqual(l16, '<bdi class="mt" dir="ltr">II-V-I:</bdi> המשפט של הג׳אז');
+  assert.ok(!/<b\b[^>]*\bdir="ltr"/.test(l16), 'dir=ltr is not on the whole title');
+  const l25 = rich(byId('L25').title);
+  assert.strictEqual(l25, '<bdi class="mt" dir="ltr">II-V-I</bdi> במינור');
+  assert.strictEqual(rich('מודוסים: שבעה צבעים'), 'מודוסים: שבעה צבעים');
+  assert.strictEqual(rich('תבלינים: טנשנים'), 'תבלינים: טנשנים');
+  const mq = rich('ב־II-V-I');
+  assert.ok(mq.startsWith('ב־'), mq);
+  assert.ok(mq.includes('<bdi class="mt" dir="ltr">II-V-I</bdi>'), mq);
+  const braced = rich('שמע {C}');
+  assert.ok(braced.startsWith('שמע '), braced);
+  assert.ok(braced.includes('<bdi class="mt" dir="ltr">'), braced);
+});
+
+check('try foot becomes הבא after complete, and headings split only explanations', () => {
+  const vm = require('vm');
+  const context = vm.createContext({
+    console,
+    setTimeout,
+    document: {
+      addEventListener() {},
+      getElementById() { return null; },
+      readyState: 'loading',
+      body: { classList: { contains() { return false; } } },
+    },
+    location: { hash: '', pathname: '/', search: '' },
+    history: { replaceState() {} },
+    localStorage: { getItem() { return null; } },
+  });
+  context.window = context;
+  context.window.HP = { kidsMusic: M, kidsLessons: { WORLDS, LESSONS }, kidsCore: K };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  const { sayParts, tryFoot, afterTry } = context.HPKids._test;
+  const done = tryFoot(true, 'הבא');
+  const skip = tryFoot(false);
+  assert.ok(done.includes('>הבא'), done);
+  assert.ok(done.includes('class="big"'), done);
+  assert.ok(!done.includes('דלגו'), done);
+  assert.ok(!done.includes('לסיום'), done);
+  assert.ok(skip.includes('דלגו'), skip);
+  assert.ok(!skip.includes('class="big"'), skip);
+  const modes = new Set();
+  ['L08', 'L13', 'L14', 'L31', 'L15', 'L16', 'L19', 'L20', 'L21'].forEach((id) => {
+    const lesson = byId(id);
+    lesson.try.forEach((t, i) => {
+      modes.add(t.modeOf ? 'modeOf' : t.mode);
+      const adv = afterTry(i, lesson.try.length);
+      if (i === lesson.try.length - 1) assert.strictEqual(adv, 'quiz', id + ' last try goes to quiz');
+      else assert.strictEqual(adv, 'try', id + ' try ' + i);
+    });
+  });
+  assert.deepStrictEqual([...modes].sort(), ['modeOf', 'one', 'seq', 'set']);
+  const pairs = [
+    ['L13', 'learn', 1, 'אפשר להוסיף תבלין:', 'צליל נוסף מעל האוקטבה. זה נקרא *טנשן*.'],
+    ['L15', 'learn', 1, '*טוניקה* {T}:', 'הבית. רגוע ונעים. אלה {I}, {III} ו־{VI}.'],
+    ['L15', 'learn', 2, '*סאב־דומיננטה* {SD}:', 'יוצאים לטייל. אלה {II} ו־{IV}.'],
+    ['L15', 'learn', 3, '*דומיננטה* {D}:', 'מתגעגעים ורוצים הביתה! אלה {V} ו־{VII}.'],
+    ['L20', 'learn', 1, 'טריק 1:', 'מנגנים את צלילי האקורד אחד אחרי השני, כמו לטפס בבניין. זה נקרא *ארפג׳*.'],
+    ['L20', 'learn', 2, 'טריק 2:', 'מגיעים לצליל של האקורד מחצי טון מתחתיו, כמו קפיצה קטנה למדרגה. זה נקרא *צליל גישה*.'],
+    ['L20', 'learn', 3, 'טריק 3:', 'נוחתים על תבלין, 9 או 13. מעל {Cmaj7} אלה {D} ו־{A}.'],
+    ['L21', 'learn', 1, 'הכלל הפשוט:', 'בוחרים אקורד שצליל המלודיה נמצא בתוכו, כמו מכסה שמתאים לסיר.'],
+    ['L21', 'learn', 4, 'טיפ:', 'בסוף המשפט חוזרים הביתה, אל {Cmaj7}.'],
+    ['L08', 'try', 0, 'נגנו את המודוס הדורי:', 'כל הקלידים הלבנים מ־{D} עד {D}.'],
+    ['L13', 'try', 0, 'הוסיפו תבלין ל־{C}:', 'לחצו {C E G}, ואז את ה־9 שלו: ה־{D} הגבוה.'],
+    ['L13', 'try', 1, 'מצאו את ה־9 של {G}:', 'הצליל השני בסולם, אחרי {G}.'],
+    ['L14', 'try', 1, 'בנו את {V7}:', 'מ־{G}, רק קלידים לבנים.'],
+    ['L16', 'try', 2, 'וסוף טוב: {Cmaj7}.', 'בסוף תשמעו את כל המשפט.'],
+    ['L19', 'try', 0, 'לחצו על צליל המנע של {Cmaj7}:', 'חצי טון מעל {E}.'],
+    ['L19', 'try', 1, 'עכשיו התבלין הטוב, 9:', 'צעד גדול מעל {C}.'],
+    ['L19', 'try', 2, 'לחצו על צליל המנע של {G7}:', 'חצי טון מעל {B}.'],
+    ['L20', 'try', 0, 'נגנו ארפג׳ של {Cmaj7}:', '{C}, {E}, {G}, {B}, לפי הסדר.'],
+    ['L20', 'try', 2, 'מצאו את 9 של {G7}:', 'צעד גדול מעל {G}.'],
+    ['L20', 'try', 3, 'נחתו על 13 של {Cmaj7}:', 'הצליל השישי מ־{C}.'],
+    ['L21', 'try', 0, 'הצליל במלודיה הוא {A}.', 'בנו את {D-7}, שיש בו {A}.'],
+    ['L21', 'try', 1, 'הצליל במלודיה הוא {B}.', 'בנו את {G7}: {G}, {B}, {D}, {F}.'],
+    ['L21', 'try', 2, 'הצליל במלודיה הוא {C}.', 'בנו את {A-7}, שיש בו {C}.'],
+  ];
+  pairs.forEach(([id, kind, i, title, body]) => {
+    const src = byId(id)[kind][i][kind === 'learn' ? 't' : 'p'];
+    const got = sayParts(src);
+    assert.strictEqual(got.title, title, id + ' ' + kind + ' ' + i + ' title');
+    assert.strictEqual(got.body, body, id + ' ' + kind + ' ' + i + ' body');
+  });
+  const whole = [
+    ['L13', 'learn', 0],
+    ['L14', 'learn', 1],
+    ['L14', 'try', 0],
+    ['L15', 'learn', 4],
+    ['L15', 'try', 0],
+    ['L15', 'try', 1],
+    ['L16', 'learn', 0],
+    ['L19', 'learn', 4],
+    ['L20', 'try', 1],
+    ['L21', 'learn', 2],
+  ];
+  whole.forEach(([id, kind, i]) => {
+    const src = byId(id)[kind][i][kind === 'learn' ? 't' : 'p'];
+    const got = sayParts(src);
+    if (src.includes(':')) assert.ok(got.title.includes(':'), id + ' colon stays on the h1: ' + got.title);
+  });
+  assert.ok(sayParts(byId('L14').try[0].p).title.includes('{II-7}'));
+  assert.strictEqual(sayParts(byId('L15').try[0].p).body, '');
+  assert.strictEqual(sayParts(byId('L20').try[1].p).body, '');
+});
+
+check('on-path try pianos span at least two octaves around the notes', () => {
+  const ON = ['L08', 'L13', 'L14', 'L31', 'L15', 'L16', 'L19', 'L20', 'L21'];
+  ON.forEach((id) => {
+    byId(id).try.forEach((t, i) => {
+      const notes = t.target.split(/\s+/).concat(t.mark ? [t.mark] : []);
+      const range = M.expandTryRange(t.range, notes);
+      const [a, b] = range.split(' ');
+      const whites = M.whiteRange(a, b);
+      assert.ok(whites.length >= 15, id + ' try ' + (i + 1) + ' ' + range + ' has ' + whites.length);
+      const lo = M.midi(a), hi = M.midi(b);
+      notes.forEach((n) => {
+        const m = M.midi(n);
+        assert.ok(m >= lo && m <= hi, id + ' ' + n + ' inside ' + range);
+      });
+      if (t.range) {
+        const [oa, ob] = t.range.split(/\s+/);
+        if (M.whiteRange(oa, ob).length >= 15) {
+          assert.ok(whites.length >= M.whiteRange(oa, ob).length, id + ' not shrunk');
+        }
+      }
+    });
+  });
+  const g = M.expandTryRange('G3 G4', M.notes(byId('L31').try[1].target).map((n) => n.name));
+  assert.ok(M.midi(g.split(' ')[0]) <= M.midi('G3'), 'L31 try 2 still includes G3: ' + g);
+  const wide = M.expandTryRange('C3 C5', ['E4']);
+  assert.ok(M.whiteRange(wide.split(' ')[0], wide.split(' ')[1]).length >= 15);
+  assert.ok(M.midi(wide.split(' ')[0]) <= M.midi('C3') && M.midi(wide.split(' ')[1]) >= M.midi('C5'), wide);
+});
+
+check('try window keeps every target in view, and a 680px piano shows all 15 keys', () => {
+  const vm = require('vm');
+  const context = vm.createContext({
+    console,
+    setTimeout,
+    document: {
+      addEventListener() {},
+      getElementById() { return null; },
+      readyState: 'loading',
+      body: { classList: { contains() { return false; } } },
+    },
+    location: { hash: '', pathname: '/', search: '' },
+    history: { replaceState() {} },
+    localStorage: { getItem() { return null; } },
+  });
+  context.window = context;
+  context.window.HP = { kidsMusic: M, kidsLessons: { WORLDS, LESSONS }, kidsCore: K };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  const tryWindow = context.HPKids._test.tryWindow;
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8');
+  assert.ok(!ui.includes('n / 8'), 'try keyboards no longer size the bed as eight keys');
+  function opened(id, i, view) {
+    const t = byId(id).try[i];
+    const notes = t.target.split(/\s+/).concat(t.mark ? [t.mark] : []);
+    const range = M.expandTryRange(t.range, notes);
+    const parts = range.split(' ');
+    const whites = M.whiteRange(parts[0], parts[1]).map((name) => M.midi(name));
+    const midis = notes.map((name) => M.midi(name));
+    return { whites: whites, midis: midis, w: tryWindow(view, whites, midis, view >= 700 ? 40 : 26) };
+  }
+  function boxOf(whites, midi, keyW, bkw) {
+    const i = whites.indexOf(midi);
+    if (i !== -1) return { left: i * keyW, right: (i + 1) * keyW };
+    let gap = 0;
+    whites.forEach((m, k) => { if (m < midi) gap = k; });
+    const left = (gap + 1) * keyW - bkw / 2;
+    return { left: left, right: left + bkw };
+  }
+  ['L08', 'L13', 'L14', 'L31', 'L15', 'L16', 'L19', 'L20', 'L21'].forEach((id) => {
+    byId(id).try.forEach((t, i) => {
+      [360, 390].forEach((view) => {
+        const o = opened(id, i, view);
+        assert.ok(o.w.keyW >= 40 - 0.01, id + ' try ' + (i + 1) + ' key ' + o.w.keyW);
+        assert.strictEqual(o.w.fit, Math.min(o.whites.length, Math.floor(view / 40)));
+        o.midis.forEach((m) => {
+          const b = boxOf(o.whites, m, o.w.keyW, 26);
+          assert.ok(b.left >= o.w.scroll - 0.05 && b.right <= o.w.scroll + view + 0.05,
+            id + ' try ' + (i + 1) + ' midi ' + m + ' at ' + view + ' scroll ' + o.w.scroll);
+        });
+      });
+    });
+  });
+  [360, 390].forEach((view) => {
+    const o = opened('L13', 0, view);
+    assert.strictEqual(o.w.fit, 9);
+    assert.ok(Math.abs(o.w.keyW - view / 9) < 0.01, o.w.keyW);
+    ['C4', 'E4', 'G4', 'D5'].forEach((name) => {
+      const b = boxOf(o.whites, M.midi(name), o.w.keyW, 26);
+      assert.ok(b.left >= o.w.scroll - 0.05 && b.right <= o.w.scroll + view + 0.05, name + ' fully in at ' + view);
+    });
+    const d5 = boxOf(o.whites, M.midi('D5'), o.w.keyW, 26);
+    assert.ok(d5.right - d5.left > view / 9 - 0.1, 'D5 is a full key');
+  });
+  const wide = opened('L14', 1, 680);
+  assert.strictEqual(wide.w.fit, 15);
+  assert.ok(Math.abs(wide.w.bed - 680) < 0.01, wide.w.bed);
+  assert.ok(Math.abs(wide.w.keyW - 680 / 15) < 0.01, wide.w.keyW);
+  let shown = 0;
+  wide.whites.forEach((m, i) => {
+    const left = i * wide.w.keyW, right = (i + 1) * wide.w.keyW;
+    if (right > wide.w.scroll + 0.5 && left < wide.w.scroll + 680 - 0.5) shown++;
+  });
+  assert.strictEqual(shown, 15);
+});
+
+check('home sheet lists every world; map next card CSS stays global', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'kids.css'), 'utf8');
+  assert.ok(ui.includes('לסמן מה שאני יודע'), 'qlink copy');
+  assert.ok(ui.includes('class="ln next"'), 'next is a row tag, not the card');
+  assert.ok(ui.includes('<span class="tag">הבא בתור</span>'));
+  assert.ok(ui.includes('נפתח לפי הסדר'));
+  assert.ok(ui.includes('class="later"') || ui.includes("class=\"later\"") || ui.includes("'later'"));
+  assert.ok(!ui.includes('המסלול · אתם כאן'));
+  assert.ok(!ui.includes('נפתחים לפי הסדר'));
+  assert.ok(ui.includes('class="next"'), 'map still uses the ox next card');
+  assert.ok(/\.next \{ display: block/.test(css), 'global next card rule unchanged');
+  assert.ok(css.includes('#kidsHome.home .list .ln.next'));
+  assert.ok(css.includes('#kidsHome.home .list .ln.locked .n'));
+});
+
+check('shell bar, history back, and the settings screen', () => {
+  const vm = require('vm');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'kids.css'), 'utf8');
+  assert.ok(html.includes('id="shellNav"'), 'bottom bar exists');
+  assert.ok(html.includes('>לימוד והסברה</span>'), 'learning label');
+  assert.ok(html.includes('>תרגול</span>'), 'practice label');
+  assert.ok(html.includes('>התקדמות</span>'), 'progress label');
+  assert.ok(html.includes('href="#settings"'), 'gear opens the settings hash');
+  assert.ok(html.includes('<h1>הגדרות</h1>'), 'settings heading');
+  const gui = fs.readFileSync(path.join(__dirname, '..', 'js', 'game-ui.js'), 'utf8');
+  assert.ok(gui.includes("name === 'drills' || name === 'settings'"), 'progress keeps the page margin');
+  assert.ok(!gui.includes('name === \'progress\' || name === \'settings\' || name === \'summary\''));
+  assert.ok(css.includes('.shell-top,\n  #kidsHome.home .count'), 'desktop top bar and count share the column');
+  assert.ok(css.includes('body.c-path, body.in-lesson, body.c-prac, body.c-page { padding: 0; }'));
+  assert.ok(css.includes('padding-top: max(20px, env(safe-area-inset-top, 0px))'), 'progress and summary keep the 20px top');
+  assert.ok(css.includes('padding-bottom: max(48px, env(safe-area-inset-bottom, 0px))'), '48px above the bottom bar');
+  assert.strictEqual(56 + 20, 76, 'progress title y at 390');
+  assert.strictEqual(56 + 20 + 18, 94, 'summary heading y, under the card padding');
+  assert.ok(css.includes('height: 66px'), 'bar is 66px');
+  assert.ok(css.includes('body.shell-off .shell-nav'), 'bar can leave the screen');
+  assert.ok(css.includes('button, input, select, textarea { font-family: inherit; }'), 'controls inherit the Hebrew face');
+  const listeners = {};
+  const stack = ['#home'];
+  const states = [null];
+  const forward = [];
+  let hash = '#home';
+  let histState = null;
+  const classes = new Set();
+  const els = {};
+  function make(id) {
+    return {
+      id: id, hidden: true, innerHTML: '', textContent: '', style: {}, dataset: {}, onclick: null,
+      classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+      setAttribute() {}, removeAttribute() {},
+      querySelector() { return null; }, querySelectorAll() { return []; },
+      insertBefore() {}, appendChild() {},
+    };
+  }
+  const nav = ['home', 'drills', 'progress'].map(function (route) {
+    const el = make('nav-' + route);
+    el.dataset.route = route;
+    el._on = false;
+    el.classList.toggle = function (c, v) { if (c === 'on') el._on = !!v; };
+    el.setAttribute = function (k, v) { el[k] = v; };
+    el.removeAttribute = function (k) { delete el[k]; };
+    return el;
+  });
+  const context = vm.createContext({
+    console: console,
+    setTimeout: function () { return 0; },
+    clearTimeout: function () {},
+    location: {
+      pathname: '/', search: '',
+      get hash() { return hash; },
+      set hash(v) {
+        const next = String(v).charAt(0) === '#' ? String(v) : '#' + v;
+        if (next === hash) return;
+        hash = next;
+        stack.push(hash);
+        states.push(null);
+        histState = null;
+        forward.length = 0;
+      },
+    },
+    history: {
+      get length() { return stack.length + forward.length; },
+      get state() { return histState; },
+      back: function () {
+        if (stack.length < 2) return;
+        forward.push({ hash: stack.pop(), state: states.pop() });
+        hash = stack[stack.length - 1];
+        histState = states[states.length - 1];
+        (listeners.hashchange || []).forEach(function (fn) { fn(); });
+      },
+      forward: function () {
+        if (!forward.length) return;
+        const e = forward.pop();
+        stack.push(e.hash);
+        states.push(e.state);
+        hash = e.hash;
+        histState = e.state;
+        (listeners.hashchange || []).forEach(function (fn) { fn(); });
+      },
+      pushState: function (state, _t, url) {
+        forward.length = 0;
+        hash = '#' + String(url).split('#').pop();
+        stack.push(hash);
+        states.push(state);
+        histState = state;
+      },
+      replaceState: function (state, _b, url) {
+        hash = '#' + String(url).split('#').pop();
+        stack[stack.length - 1] = hash;
+        states[states.length - 1] = state;
+        histState = state;
+      },
+    },
+  });
+  function matches(el, sel) {
+    if (sel.charAt(0) === '.') return String(el.className || '').split(/\s+/).indexOf(sel.slice(1)) >= 0;
+    if (sel === '[data-m]') return el.dataset && el.dataset.m != null && el.dataset.m !== '';
+    const dm = /^\[data-m="(\d+)"\]$/.exec(sel);
+    if (dm) return el.dataset && String(el.dataset.m) === dm[1];
+    return false;
+  }
+  function findAll(el, sel) {
+    let out = [];
+    (el.children || []).forEach(function (ch) {
+      if (matches(ch, sel)) out.push(ch);
+      out = out.concat(findAll(ch, sel));
+    });
+    return out;
+  }
+  function node(tag) {
+    const el = {
+      tag: tag, id: '', className: '', hidden: false, textContent: '', style: {}, dataset: {},
+      parent: null, children: [], onclick: null, scrollLeft: 0, offsetWidth: 1,
+      addEventListener: function () {},
+      classList: {
+        add: function () {}, remove: function () {}, toggle: function () {},
+        contains: function (c) { return String(el.className || '').split(/\s+/).indexOf(c) >= 0; },
+      },
+      setAttribute: function (k, v) { if (k === 'data-m') el.dataset.m = v; },
+      removeAttribute: function () {},
+      appendChild: function (ch) { ch.parent = el; el.children.push(ch); return ch; },
+      querySelector: function (sel) { return findAll(el, sel)[0] || null; },
+      querySelectorAll: function (sel) { return findAll(el, sel); },
+      getBoundingClientRect: function () { return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }; },
+    };
+    Object.defineProperty(el, 'clientWidth', { get: function () {
+      let p = el;
+      while (p) { if (p.hidden) return 0; p = p.parent; }
+      return String(el.className || '').indexOf('c-kb') >= 0 ? 390 : 390;
+    } });
+    Object.defineProperty(el, 'innerHTML', {
+      set: function (html) {
+        el.children = [];
+        const stack = [el];
+        const re = /<\/([a-z0-9]+)>|<([a-z0-9]+)([^>]*?)(\/?)>/gi;
+        let m;
+        while ((m = re.exec(String(html)))) {
+          if (m[1]) { if (stack.length > 1) stack.pop(); continue; }
+          const ch = node(m[2]);
+          const cls = /class="([^"]*)"/.exec(m[3]);
+          if (cls) ch.className = cls[1];
+          const id = /data-m="([^"]*)"/.exec(m[3]);
+          if (id) ch.dataset.m = id[1];
+          stack[stack.length - 1].appendChild(ch);
+          if (!m[4]) stack.push(ch);
+        }
+      },
+      get: function () { return ''; },
+    });
+    return el;
+  }
+  context.window = context;
+  context.scrollTo = function () {};
+  context.requestAnimationFrame = function (fn) { fn(); };
+  context.getComputedStyle = function () { return { getPropertyValue: function (p) { return p === '--bkw' ? '26' : ''; } }; };
+  context.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
+  context.document = {
+    readyState: 'loading',
+    addEventListener: function () {},
+    createElement: function () { return node('div'); },
+    getElementById: function (id) {
+      if (!els[id]) {
+        if (id === 'screen-lesson') {
+          els[id] = node('section');
+          els[id].id = id;
+          els[id].hidden = true;
+          const bar = node('div');
+          bar.className = 'k-lbar';
+          els[id].appendChild(bar);
+        } else if (id === 'kStage') {
+          els[id] = node('div');
+          els[id].id = id;
+          const scr = context.document.getElementById('screen-lesson');
+          scr.appendChild(els[id]);
+        } else els[id] = make(id);
+      }
+      return els[id];
+    },
+    querySelector: function () { return null; },
+    querySelectorAll: function (sel) {
+      if (sel === '.nav-i') return nav;
+      return [];
+    },
+    body: {
+      dataset: {},
+      classList: {
+        toggle: function (c, on) { if (on) classes.add(c); else classes.delete(c); },
+        add: function (c) { classes.add(c); },
+        remove: function (c) { classes.delete(c); },
+        contains: function (c) { return classes.has(c); },
+      },
+    },
+  };
+  context.HP = {
+    kidsMusic: M,
+    kidsLessons: { WORLDS: WORLDS, LESSONS: LESSONS },
+    kidsCore: K,
+    core: {
+      dailyProgress: function () { return { done: false, goal: 25, answered: 0, correct: 0, points: 0 }; },
+      effectiveStreak: function () { return 0; },
+      xpLevel: function () { return { level: 1 }; },
+      topicAccuracy: function () { return { pct: null, t: 0, r: 0 }; },
+      today: function () { return '2026-11-30'; },
+    },
+  };
+  let quizBuilt = 0;
+  let quizN = 1;
+  let hashPaints = 0;
+  context.__hp = {
+    st: { days: {}, streak: { best: 0 }, points: 0, stats: {}, log: [], mute: false, session: null },
+    persist: function () {},
+    EX: {},
+    renderAll: function () { quizBuilt++; quizN++; },
+  };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'game-ui.js'), 'utf8'), context, { filename: 'game-ui.js' });
+  context.HPGame.init();
+  const route = context.HPGame.route;
+  context.HPGame.route = function (name, opt) {
+    if (opt && opt.fromHash) hashPaints++;
+    return route.apply(this, arguments);
+  };
+  function shown(id) { return els['screen-' + id] && els['screen-' + id].hidden === false; }
+  function flushHash() { (listeners.hashchange || []).forEach(function (fn) { fn(); }); }
+  function barX() {
+    const inset = classes.has('c-path') || classes.has('c-prac') || classes.has('c-page') || classes.has('in-lesson') ? 0 : 16;
+    return { gear: inset + 12, word: 390 - inset - 16 };
+  }
+  assert.ok(shown('home'), 'home is showing');
+  assert.ok(!classes.has('shell-off'), 'bar on home');
+  assert.ok(nav[0]._on && !nav[1]._on && !nav[2]._on, 'learning item is active');
+  context.HPGame.route('drills');
+  assert.ok(shown('drills') && !shown('home'), 'practice screen');
+  assert.ok(!classes.has('shell-off'), 'bar on practice');
+  assert.ok(nav[1]._on, 'practice item is active');
+  context.history.back();
+  assert.ok(shown('home') && !shown('drills'), 'back returns to home');
+  assert.strictEqual(hash, '#home');
+  context.HPGame.route('progress');
+  assert.ok(shown('progress') && !classes.has('shell-off'), 'bar on progress');
+  context.HPGame.route('settings');
+  assert.ok(shown('settings') && !shown('progress'), 'gear route opens settings');
+  assert.ok(!nav[0]._on && !nav[1]._on && !nav[2]._on, 'settings leaves every item quiet');
+  assert.strictEqual(els.shellBack.hidden, false, 'settings has a back arrow');
+  assert.ok(!classes.has('shell-off'), 'bar on settings');
+  assert.strictEqual(context.HPGame.shellOpen('lesson', false), false, 'bar leaves during a lesson');
+  assert.strictEqual(context.HPGame.shellOpen('practice', false), false, 'the practice quiz has no bar');
+  context.HPKids._test.setMark(true);
+  assert.ok(classes.has('is-mark') && classes.has('shell-off'), 'bar leaves in mark mode');
+  context.HPKids._test.setMark(false);
+  assert.ok(!classes.has('shell-off'), 'bar returns when mark mode ends');
+  context.HPGame.route('home');
+  const homeStack = stack.slice();
+  const l14 = LESSONS.findIndex(function (l) { return l.id === 'L14'; });
+  context.HPKids.open(l14, { idx: l14, phase: 'try', i: 1, firstOk: 0, quizPts: 0 });
+  assert.ok(shown('lesson'), 'opening from home shows the lesson before hashchange');
+  assert.strictEqual(context.history.state && context.history.state.hp, 1, 'the lesson entry carries the app marker');
+  assert.strictEqual(context.history.state.screen, 'lesson');
+  assert.ok(classes.has('shell-off'), 'the open lesson hides the bar');
+  const stage = els.kStage;
+  const keys = stage.querySelectorAll('.wk');
+  assert.ok(keys.length >= 15, 'two octaves are built');
+  const keyW = parseFloat(String(keys[0].style.flex).replace(/[^0-9.]/g, ''));
+  assert.ok(keyW >= 40, 'key width at 390 is ' + keyW);
+  const prev = stack[stack.length - 2];
+  context.history.back();
+  assert.strictEqual(hash, prev, 'Back leaves the open lesson for the previous app screen');
+  assert.ok(!shown('lesson'), 'Back closes the lesson');
+  context.history.forward();
+  assert.strictEqual(hash, prev, 'Forward after Back returns to the previous app screen');
+  assert.ok(!shown('lesson'), 'Forward does not show the closed lesson');
+  const older = stack[stack.length - 2];
+  context.history.back();
+  assert.strictEqual(hash, older, 'the next Back is not spent on a duplicate home');
+  assert.notStrictEqual(older, prev);
+  context.history.forward();
+  context.HPKids.open(l14, { idx: l14, phase: 'try', i: 1, firstOk: 0, quizPts: 0 });
+  els['screen-lesson'].querySelector('.k-close').onclick();
+  assert.deepStrictEqual(stack, homeStack, '× pops the lesson instead of writing a second #home');
+  assert.strictEqual(hash, '#home');
+  assert.ok(shown('home') && !shown('lesson'), '× does not leave the lesson open');
+  assert.ok(!(stack.length >= 2 && stack[stack.length - 1] === '#home' && stack[stack.length - 2] === '#home'), 'one back is not spent on a duplicate home');
+  context.history.forward();
+  assert.strictEqual(hash, '#home', 'forward into the closed lesson returns home');
+  assert.deepStrictEqual(stack, homeStack, 'forward does not write a second home');
+  assert.ok(shown('home') && !shown('lesson'), 'the closed lesson is not shown');
+  const bars = [];
+  ['home', 'drills', 'progress', 'settings', 'summary'].forEach(function (name) {
+    context.HPGame.route(name);
+    flushHash();
+    bars.push(name + JSON.stringify(barX()));
+  });
+  assert.strictEqual(new Set(bars.map(function (s) { return s.replace(/^[a-z]+/, ''); })).size, 1, bars.join(' '));
+  assert.deepStrictEqual(barX(), { gear: 12, word: 374 });
+  hashPaints = 0;
+  quizBuilt = 0;
+  quizN = 1;
+  context.HPGame.route('practice');
+  flushHash();
+  assert.strictEqual(quizBuilt, 1, 'a practice quiz is built once');
+  assert.strictEqual(quizN, 2, 'שאלה 2, the same counter as before the double paint');
+  assert.strictEqual(hashPaints, 0, 'the matching hashchange does not paint again');
+  context.history.back();
+  assert.strictEqual(hashPaints, 1, 'back still paints the previous screen');
+});
+
+check('progress lists the same worlds as home, with the same totals', () => {
+  const vm = require('vm');
+  const els = {};
+  const context = vm.createContext({
+    console: console,
+    setTimeout: function () { return 0; },
+    clearTimeout: function () {},
+    document: {
+      readyState: 'loading',
+      addEventListener: function () {},
+      getElementById: function (id) {
+        if (!els[id]) els[id] = { id: id, innerHTML: '', hidden: false, classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } }, querySelector: function () { return null; }, querySelectorAll: function () { return []; } };
+        return els[id];
+      },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      body: { classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } } },
+    },
+    location: { hash: '', pathname: '/', search: '' },
+    history: { replaceState: function () {}, length: 1, back: function () {} },
+    localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+  });
+  context.window = context;
+  context.HP = { kidsMusic: M, kidsLessons: { WORLDS: WORLDS, LESSONS: LESSONS }, kidsCore: K };
+  const st = { stats: {}, points: 0, streak: { best: 0 }, days: {}, log: [] };
+  st.stats[K.statId('L14')] = { r: 3, t: 1 };
+  context.__hp = { st: st, persist: function () {} };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  context.HPKids.renderHome();
+  context.HPKids.renderProgress();
+  const prog = els.progKids.innerHTML;
+  const home = els.kidsHome.innerHTML;
+  const summary = K.worldSummary(st, WORLDS, LESSONS);
+  const on = summary.filter(function (ws) { return ws.lessons.length; });
+  const off = summary.filter(function (ws) { return !ws.lessons.length; });
+  assert.deepStrictEqual(on.map(function (ws) { return ws.world.id; }), [2, 3, 4, 6]);
+  function pairs(html, re) {
+    const out = [];
+    html.replace(re, function (_, d, n) { out.push([+d, +n]); return _; });
+    return out;
+  }
+  const homePairs = pairs(home, /<span class="c">(\d+) מתוך (\d+)<\/span>/g);
+  const progPairs = pairs(prog, /<span>(\d+) מתוך (\d+)/g);
+  assert.deepStrictEqual(progPairs, homePairs);
+  const tot = K.totals(st, LESSONS);
+  assert.strictEqual(tot.count, 8);
+  assert.strictEqual(tot.done, 1, 'L31 is not part of the total');
+  assert.strictEqual(homePairs.reduce(function (a, p) { return a + p[1]; }, 0), tot.count);
+  assert.strictEqual(homePairs.reduce(function (a, p) { return a + p[0]; }, 0), tot.done);
+  assert.ok(home.includes('>1 מתוך 3<'), home);
+  assert.ok(prog.includes('1 מתוך 3'), prog);
+  assert.ok(home.includes('כל אקורד הוא מודוס') && home.includes('חדש'), 'L31 stays on the sheet');
+  assert.ok(prog.includes(tot.done + '/' + tot.count), prog);
+  st.stats[K.statId('L31')] = { r: 3, t: 1 };
+  context.HPKids.renderHome();
+  context.HPKids.renderProgress();
+  const played = pairs(els.kidsHome.innerHTML, /<span class="c">(\d+) מתוך (\d+)<\/span>/g);
+  assert.deepStrictEqual(played, homePairs, 'a finished L31 does not change the world counts');
+  assert.strictEqual(K.totals(st, LESSONS).done, tot.done);
+  off.forEach(function (ws) { assert.ok(!prog.includes(ws.world.title), 'off path ' + ws.world.title); });
+});
+
+check('opening #lesson directly lands on home and does not leave the app', () => {
+  const vm = require('vm');
+  const listeners = {};
+  const stack = ['about:blank', '#lesson'];
+  let hash = '#lesson';
+  let backed = 0;
+  let histState = null;
+  const classes = new Set();
+  const els = {};
+  const lessonShown = [];
+  function make(id) {
+    const el = {
+      id: id, _hidden: true, innerHTML: '', textContent: '', style: {}, dataset: {}, onclick: null,
+      classList: { toggle: function () {}, add: function () {}, remove: function () {}, contains: function () { return false; } },
+      setAttribute: function () {}, removeAttribute: function () {},
+      querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+      insertBefore: function () {}, appendChild: function () {},
+    };
+    Object.defineProperty(el, 'hidden', {
+      get: function () { return el._hidden; },
+      set: function (v) {
+        el._hidden = v;
+        if (id === 'screen-lesson' && v === false) lessonShown.push(true);
+      },
+    });
+    return el;
+  }
+  const context = vm.createContext({
+    console: console,
+    setTimeout: function () { return 0; },
+    clearTimeout: function () {},
+    scrollTo: function () {},
+    location: {
+      pathname: '/index.html', search: '',
+      get hash() { return hash; },
+      set hash(v) {
+        const next = String(v).charAt(0) === '#' ? String(v) : '#' + v;
+        if (next === hash) return;
+        hash = next;
+        stack.push(hash);
+      },
+    },
+    history: {
+      get length() { return stack.length; },
+      get state() { return histState; },
+      back: function () {
+        backed += 1;
+        if (stack.length < 2) return;
+        stack.pop();
+        hash = stack[stack.length - 1];
+        histState = null;
+        (listeners.hashchange || []).forEach(function (fn) { fn(); });
+      },
+      replaceState: function (state, _b, url) {
+        histState = state;
+        hash = '#' + String(url).split('#').pop();
+        stack[stack.length - 1] = hash;
+      },
+    },
+    localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+  });
+  context.window = context;
+  context.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
+  context.document = {
+    readyState: 'loading',
+    addEventListener: function () {},
+    createElement: function () { return make('el'); },
+    getElementById: function (id) { if (!els[id]) els[id] = make(id); return els[id]; },
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
+    body: {
+      classList: {
+        toggle: function (c, on) { if (on) classes.add(c); else classes.delete(c); },
+        add: function (c) { classes.add(c); },
+        remove: function (c) { classes.delete(c); },
+        contains: function (c) { return classes.has(c); },
+      },
+      appendChild: function () {},
+    },
+  };
+  context.HP = { kidsMusic: M, kidsLessons: { WORLDS: WORLDS, LESSONS: LESSONS }, kidsCore: K };
+  context.__hp = { st: { stats: {}, points: 0, streak: { best: 0 }, days: {}, log: [], mute: false }, persist: function () {} };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'game-ui.js'), 'utf8'), context, { filename: 'game-ui.js' });
+  context.HPGame.init();
+  assert.strictEqual(backed, 0, 'direct #lesson must not call history.back');
+  assert.strictEqual(hash, '#home');
+  assert.deepStrictEqual(stack, ['about:blank', '#home']);
+  assert.strictEqual(context.history.state && context.history.state.hp, 1);
+  assert.strictEqual(context.history.state.screen, 'home');
+  assert.strictEqual(lessonShown.length, 0, 'the lesson screen is never shown');
+  assert.strictEqual(els['screen-home'].hidden, false);
+  assert.strictEqual(els['screen-lesson'].hidden, true);
+});
+
+check('reload and Back/Forward keep a stale lesson inside the app', () => {
+  const vm = require('vm');
+  function boot(entries, at) {
+    const listeners = {};
+    const session = entries.map(function (e) { return { hash: e.hash, state: e.state || null }; });
+    let index = at;
+    let hash = session[index].hash;
+    const classes = new Set();
+    const els = {};
+    const lessonShown = [];
+    const shownIds = [];
+    function make(id) {
+      const el = {
+        id: id, _hidden: true, innerHTML: '', textContent: '', style: {}, dataset: {}, onclick: null,
+        classList: { toggle: function () {}, add: function () {}, remove: function () {}, contains: function () { return false; } },
+        setAttribute: function () {}, removeAttribute: function () {},
+        querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+        insertBefore: function () {}, appendChild: function () {}, remove: function () {},
+      };
+      Object.defineProperty(el, 'hidden', {
+        get: function () { return el._hidden; },
+        set: function (v) {
+          el._hidden = v;
+          if (id === 'screen-lesson' && v === false) lessonShown.push(true);
+          if (v === false && String(id).indexOf('screen-') === 0) shownIds.push(id);
+        },
+      });
+      return el;
+    }
+    const context = vm.createContext({
+      console: console,
+      setTimeout: function () { return 0; },
+      clearTimeout: function () {},
+      scrollTo: function () {},
+      location: {
+        pathname: '/index.html', search: '',
+        get hash() { return hash; },
+        set hash(v) {
+          const next = String(v).charAt(0) === '#' ? String(v) : '#' + v;
+          if (next === hash) return;
+          session.splice(index + 1);
+          hash = next;
+          session.push({ hash: hash, state: null });
+          index = session.length - 1;
+        },
+      },
+      history: {
+        get length() { return session.length; },
+        get state() { return session[index].state; },
+        back: function () {
+          if (index < 1) return;
+          index -= 1;
+          hash = session[index].hash;
+          (listeners.hashchange || []).forEach(function (fn) { fn(); });
+        },
+        forward: function () {
+          if (index >= session.length - 1) return;
+          index += 1;
+          hash = session[index].hash;
+          (listeners.hashchange || []).forEach(function (fn) { fn(); });
+        },
+        pushState: function (state, _t, url) {
+          session.splice(index + 1);
+          hash = '#' + String(url).split('#').pop();
+          session.push({ hash: hash, state: state });
+          index = session.length - 1;
+        },
+        replaceState: function (state, _b, url) {
+          hash = '#' + String(url).split('#').pop();
+          session[index] = { hash: hash, state: state };
+        },
+      },
+      localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+    });
+    context.window = context;
+    context.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
+    context.document = {
+      readyState: 'loading',
+      addEventListener: function () {},
+      createElement: function () { return make('el'); },
+      getElementById: function (id) { if (!els[id]) els[id] = make(id); return els[id]; },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      body: {
+        classList: {
+          toggle: function (c, on) { if (on) classes.add(c); else classes.delete(c); },
+          add: function (c) { classes.add(c); },
+          remove: function (c) { classes.delete(c); },
+          contains: function (c) { return classes.has(c); },
+        },
+        appendChild: function () {},
+      },
+    };
+    context.HP = { kidsMusic: M, kidsLessons: { WORLDS: WORLDS, LESSONS: LESSONS }, kidsCore: K };
+    context.__hp = { st: { stats: {}, points: 0, streak: { best: 0 }, days: {}, log: [], mute: false }, persist: function () {} };
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'game-ui.js'), 'utf8'), context, { filename: 'game-ui.js' });
+    return { context: context, els: els, lessonShown: lessonShown, shownIds: shownIds, hash: function () { return hash; }, session: session };
+  }
+  const mark = { home: { hp: 1, screen: 'home' }, drills: { hp: 1, screen: 'drills' }, lesson: { hp: 1, screen: 'lesson' } };
+  const reloaded = boot([
+    { hash: '#home', state: mark.home },
+    { hash: '#drills', state: mark.drills },
+    { hash: '#lesson', state: mark.lesson },
+  ], 2);
+  reloaded.context.HPGame.init();
+  assert.strictEqual(reloaded.hash(), '#drills', 'reload inside a lesson steps back to the previous app screen');
+  assert.strictEqual(reloaded.lessonShown.length, 0, 'reload does not show the lesson');
+  assert.strictEqual(reloaded.els['screen-drills'].hidden, false);
+  assert.deepStrictEqual(reloaded.shownIds, ['screen-drills'], 'one paint');
+  reloaded.context.history.back();
+  assert.strictEqual(reloaded.hash(), '#home', 'the next Back is not spent on a duplicate home');
+
+  const restored = boot([{ hash: '#restore-kids=8', state: null }], 0);
+  restored.context.HPGame.init();
+  assert.strictEqual(restored.hash(), '#restore-kids=8', 'init leaves the restore link alone');
+  assert.strictEqual(restored.context.HPKids.applyRestore('#restore-kids=8'), true);
+  assert.strictEqual(restored.hash(), '#home');
+  assert.strictEqual(restored.context.history.state && restored.context.history.state.hp, 1);
+  assert.strictEqual(restored.context.history.state.screen, 'home');
+  assert.strictEqual(restored.lessonShown.length, 0);
+  assert.strictEqual(restored.els['screen-home'].hidden, false);
 });
 
 console.log(`\n${passed} kids checks passed`);

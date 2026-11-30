@@ -31,13 +31,32 @@
   --f: "Noto Sans Hebrew", sans-serif;
 }
 
-body.c-path, body.in-lesson { padding: 0; }
+body.c-path, body.in-lesson, body.c-prac, body.c-page { padding: 0; }
+#screen-progress,
+#screen-summary {
+  padding-top: max(20px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(48px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
 body.c-path { background: var(--ox); color: var(--bone); }
-body.in-lesson { background: var(--bone); color: var(--ink); }
-body.c-path .app-shell,
-body.in-lesson .app-shell { padding-bottom: 0; }
-body.c-path .side,
-body.in-lesson .side { display: none; }
+body.in-lesson, body.c-prac { background: var(--bone); color: var(--ink); }
+.app-shell { padding-bottom: 0; }
+.shell-top { display: flex; justify-content: space-between; align-items: center; min-height: 56px; padding-inline: var(--s4) var(--s3); gap: var(--s3); flex: none; background: var(--bone); color: var(--ink); }
+.shell-id { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.shell-id .k { font-size: var(--t3); font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+.shell-top .ib { text-decoration: none; }
+body.c-path .shell-top { background: var(--ox); color: var(--bone); }
+.shell-nav { position: fixed; inset-inline: 0; bottom: 0; z-index: 20; height: 66px; display: flex; align-items: stretch; background: var(--ox); box-shadow: none; }
+.shell-nav .nav { width: min(680px, 100%); height: 66px; margin-inline: auto; display: flex; align-items: stretch; justify-content: space-between; gap: 0; background: transparent; padding: 0; }
+.shell-nav .nav-i { flex: 1; display: flex; align-items: center; justify-content: center; height: 66px; min-height: 66px; max-width: none; padding: 0; gap: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--dust); font-family: inherit; font-size: var(--t1); font-weight: 700; line-height: 1; text-decoration: none; }
+.shell-nav .nav-i span { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--s3); border-radius: var(--r); }
+.shell-nav .nav-i.on { color: var(--ink); background: transparent; box-shadow: none; font-weight: 700; }
+.shell-nav .nav-i.on span { background: var(--bone); color: var(--ink); font-weight: 900; }
+body:not(.shell-off) .app-shell { padding-bottom: 66px; }
+body.shell-off .shell-top,
+body.shell-off .shell-nav { display: none; }
+.side { display: none; }
 body.c-path #screen-home {
   max-width: none;
   width: 100%;
@@ -50,9 +69,10 @@ body.c-path #screen-home {
 }
 
 #kidsHome { font-family: var(--f); font-weight: 500; font-variant-numeric: tabular-nums; }
+button, input, select, textarea { font-family: inherit; }
 #kidsHome button, #kidsHome a { font: inherit; cursor: pointer; text-align: start; appearance: none; }
 /* UA margins on p/h2 leak into C. Specificity 0 so the C margin rules still win. */
-:where(#kidsHome, #screen-lesson) :where(h1, h2, h3, p) { margin: 0; }
+:where(#kidsHome, #screen-lesson, #screen-drills) :where(h1, h2, h3, p) { margin: 0; }
 #kidsHome .k { font-weight: 900; letter-spacing: -.02em; line-height: 1; }
 #kidsHome .lbl { font-size: var(--t1); font-weight: 500; color: var(--dust); }
 #kidsHome .sheet .lbl, #kidsHome .cs .lbl, #kidsHome .bonebtn .lbl { color: var(--muted); }
@@ -94,6 +114,17 @@ body.c-path #screen-home {
 .locked b { font-weight: 700; color: var(--dust); }
 .locked .lbl { margin-top: var(--s1); }
 
+/* two words under הרמונה. No track, no extra radius. */
+.sec { display: flex; gap: var(--s5); align-items: center; min-height: 44px; margin-top: var(--s2); padding-inline: var(--s4); }
+.sec button {
+  font-family: inherit; font-size: var(--t3); font-weight: 500; line-height: 1.2;
+  color: var(--dust); min-height: 44px; display: inline-flex; align-items: center;
+  background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap;
+}
+.sec button.on { font-weight: 900; color: var(--bone); }
+#kidsHome .sec button { color: var(--dust); font-weight: 500; font-size: var(--t3); }
+#kidsHome .sec button.on { font-weight: 900; color: var(--bone); }
+
 /* map */
 #kidsHome.map { display: flex; flex-direction: column; min-height: 100vh; }
 .col1 { flex: none; }
@@ -124,6 +155,36 @@ body.c-path #screen-home {
 .after { margin-top: var(--s4); padding-inline: var(--s2); color: var(--muted); font-size: var(--t1); }
 .after b { color: var(--ink); font-weight: 700; }
 
+/* First screen bone sheet. Scoped so the map .next card and .locked row stay as they are. */
+#kidsHome.home { display: flex; flex-direction: column; min-height: calc(100vh - 56px); }
+body:not(.shell-off) #kidsHome.home { min-height: calc(100vh - 56px - 66px); }
+body.shell-off #kidsHome.home { min-height: 100vh; }
+.sheet-in { width: 100%; }
+#kidsHome.home .top { min-height: 56px; }
+#kidsHome.home .sec { margin-top: 0; }
+#kidsHome.home .count { margin-top: 0; padding-inline: var(--s4); }
+#kidsHome.home .donepath { margin-top: var(--s4); padding-inline: var(--s4); }
+#kidsHome.home > .saved { margin-inline: var(--s4); }
+#kidsHome.home .sheet { margin-top: var(--s2); flex: 1; padding: var(--s2) var(--s4) var(--s6); }
+#kidsHome.home .qlrow { display: flex; justify-content: flex-end; }
+#kidsHome.home .qlrow .qlink { color: var(--ink); font-size: var(--t1); font-weight: 700; }
+#kidsHome.home .wh { display: flex; align-items: center; gap: var(--s4); min-height: 52px; padding-inline: var(--s2); width: 100%; margin-top: var(--s4); }
+#kidsHome.home .sheet section:first-of-type .wh { margin-top: var(--s2); }
+#kidsHome.home .wh .n { width: 32px; flex: none; font-family: inherit; font-weight: 900; font-size: var(--t3); color: var(--ink); text-align: center; }
+#kidsHome.home .wh .tx { flex: 1; font-weight: 900; font-size: var(--t3); min-width: 0; letter-spacing: -.02em; line-height: 1.15; }
+#kidsHome.home .wh .c { font-size: var(--t1); color: var(--muted); font-weight: 500; flex: none; }
+#kidsHome.home .list .ln.next,
+#kidsHome.home .list .ln.locked { display: flex; padding: var(--s3) var(--s2); margin-block: 0; background: none; color: inherit; width: 100%; min-height: 76px; }
+#kidsHome.home .list .ln.locked .n { width: 48px; height: 48px; font-size: var(--t3); padding-top: 0; }
+#kidsHome.home .ln.locked .n,
+#kidsHome.home .ln.locked .tx b,
+#kidsHome.home .ln.locked .st { color: var(--muted); }
+#kidsHome.home section.later .wh .n,
+#kidsHome.home section.later .wh .tx,
+#kidsHome.home section.later .wh .c { color: var(--muted); }
+#kidsHome.home .list .ln.next:active,
+#kidsHome.home .list .ln.locked:active { background: var(--line); transform: none; }
+
 .mm .ln:not(.known) .tx b, .mm .ln:not(.known) .st, .mm .ln:not(.known) .n { color: var(--muted); }
 .mm .ln.known .n { background: var(--know); color: var(--ink); }
 .pick { display: block; width: 100%; border: 2px solid var(--ink); border-radius: var(--r); padding: var(--s3) var(--s3) var(--s4); margin-block: var(--s1); background: var(--bone); color: var(--ink); }
@@ -135,8 +196,8 @@ body.c-path #screen-home {
 .pick .acts .ghost { flex: 1; }
 .pick .note { margin-top: var(--s3); font-size: var(--t1); color: var(--muted); padding-inline: var(--s1); }
 
-.scrim { position: fixed; inset: 0; background: rgba(78, 30, 36, .8); z-index: 5; }
-.cs { position: fixed; inset-inline: 0; bottom: 0; z-index: 6; background: var(--bone); color: var(--ink); border-radius: var(--r) var(--r) 0 0; padding: var(--s5) var(--s4) var(--s4); }
+.scrim { position: fixed; inset: 0; background: rgba(78, 30, 36, .8); z-index: 30; }
+.cs { position: fixed; inset-inline: 0; bottom: 0; z-index: 31; background: var(--bone); color: var(--ink); border-radius: var(--r) var(--r) 0 0; padding: var(--s5) var(--s4) var(--s4); }
 .cs h2 { font-size: var(--t4); font-weight: 900; line-height: 1.05; letter-spacing: -.02em; margin-top: var(--s1); }
 .cs p { margin-top: var(--s3); }
 .cs .ln { margin-top: var(--s2); min-height: 64px; padding-inline: 0; }
@@ -176,7 +237,8 @@ body.c-path #screen-home {
 .foot .quiet { flex: 1; }
 
 /* keyboard: flush, LTR, black keys 0 0 4px 4px */
-.c-kb { position: relative; height: 184px; margin-top: var(--s5); margin-inline: calc(-1 * var(--s4)); border-radius: 0 0 var(--r) var(--r); overflow: hidden; direction: ltr; }
+.c-kb { position: relative; height: 184px; margin-top: var(--s5); margin-inline: calc(-1 * var(--s4)); border-radius: 0 0 var(--r) var(--r); overflow-x: auto; overflow-y: hidden; direction: ltr; }
+.c-kb .kb-bed { position: relative; height: 100%; width: 100%; }
 .c-kb .whites { display: flex; height: 100%; }
 .c-kb .wk { flex: 1; position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: var(--s3); min-width: 0; min-height: 44px; background: none; border: 0; color: var(--ink); font: inherit; cursor: pointer; }
 .c-kb.is-fig .wk { cursor: default; }
@@ -254,19 +316,35 @@ body.c-path #screen-home {
 bdi.mt { direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
 .term { font-weight: 900; }
 
-/* settings */
-#kidsSettings {
-  position: fixed; inset: 0; z-index: 30; overflow: auto;
+/* settings screen */
+#screen-settings {
   background: var(--bone); color: var(--ink);
   font-family: var(--f); font-weight: 500; font-variant-numeric: tabular-nums;
   padding: var(--s4) var(--s4) var(--s7);
 }
-#kidsSettings[hidden] { display: none !important; }
-#kidsSettings h1 { font-size: var(--t4); font-weight: 900; margin: var(--s4) 0; }
-#kidsSettings .set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 64px; }
-#kidsSettings .ghost, #kidsSettings .big { width: 100%; margin-top: var(--s2); }
-#kidsSettings .hint, #kidsSettings .home-credits { color: var(--muted); font-size: var(--t1); }
-#kidsSettings a { color: var(--ink); font-weight: 700; }
+#screen-settings[hidden] { display: none !important; }
+#screen-settings h1 { font-size: var(--t4); font-weight: 900; margin: var(--s4) 0; }
+#screen-settings .set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 64px; }
+#screen-settings .ghost, #screen-settings .big { width: 100%; margin-top: var(--s2); }
+#screen-settings .hint, #screen-settings .home-credits { color: var(--muted); font-size: var(--t1); }
+#screen-settings a { color: var(--ink); font-weight: 700; }
+
+/* תרגול section. Bone page, same type as the path. */
+body.c-prac .sec button { color: var(--muted); }
+body.c-prac .sec button.on { font-weight: 900; color: var(--ink); }
+#screen-drills {
+  max-width: none; width: 100%; margin: 0; padding: 0; gap: 0;
+  min-height: calc(100vh - 56px - 66px); display: flex; flex-direction: column;
+  padding-bottom: max(48px, env(safe-area-inset-bottom, 0px));
+  background: var(--bone); color: var(--ink);
+  font-family: var(--f); font-weight: 500;
+}
+#screen-drills[hidden] { display: none !important; }
+#screen-drills .top .k { font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+#screen-drills .lb { min-height: 0; flex: 1; padding-bottom: 0; }
+#screen-drills .lbl { color: var(--muted); margin-top: var(--s4); font-size: var(--t2); font-weight: 500; }
+.ia-list { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s4); }
+#screen-drills .ln { font: inherit; cursor: pointer; }
 
 /* progress block on the progress screen */
 .k-prow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); min-height: 48px; color: var(--ink); }
@@ -278,13 +356,22 @@ bdi.mt { direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-weight
 
 @media (min-width: 700px) {
   :root { --bkw: 40px; }
+  .shell-top,
+  #kidsHome.home .count,
+  #kidsHome.home .donepath,
+  #kidsHome.home > .saved { padding-inline: calc((100% - 680px) / 2); }
   .top, .lt, .pad, .hd { padding-inline: var(--s6); }
   .wrap { max-width: 680px; margin-inline: auto; width: 100%; }
   .col1 { width: 100%; max-width: 744px; margin-inline: auto; }
   .sheet { padding-inline: var(--s6); }
-  .sheet .list, .sheet .after { max-width: 680px; margin-inline: auto; }
-  .lb { max-width: 744px; margin-inline: auto; width: 100%; padding: var(--s5) var(--s6) var(--s4); }
-  .lt { max-width: 744px; margin-inline: auto; width: 100%; }
+  #kidsHome.home .sheet { padding-inline: 0; }
+  #kidsHome.home .sheet-in { width: min(680px, 100%); margin-inline: auto; }
+  #screen-drills .lb,
+  #screen-settings { max-width: 680px; margin-inline: auto; width: 100%; }
+  #screen-progress,
+  #screen-summary { padding-left: 0; padding-right: 0; }
+  #screen-lesson .lb { max-width: 744px; margin-inline: auto; width: 100%; padding: var(--s5) var(--s6) var(--s4); }
+  #screen-lesson .lt { max-width: 744px; margin-inline: auto; width: 100%; }
   .c-kb { height: 260px; margin-inline: 0; }
 }
 @media (min-width: 1000px) and (orientation: landscape) {

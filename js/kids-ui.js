@@ -29,7 +29,9 @@
     return String(s).split(/(\{[^}]*\}|\*[^*]+\*)/).map((part) => {
       if (/^\{[^}]*\}$/.test(part)) return tok(part.slice(1, -1));
       if (/^\*[^*]+\*$/.test(part)) return `<b class="term">${esc(part.slice(1, -1))}</b>`;
-      return esc(part);
+      /* Hyphenated symbols such as II-V-I, plus an ASCII colon that belongs to
+         them. A Hebrew colon and a maqaf stay outside the span. */
+      return esc(part).replace(/[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+:?/g, (m) => `<bdi class="mt" dir="ltr">${m}</bdi>`);
     }).join('');
   }
   const plain = (s) => String(s).replace(/[{}*]/g, '');
@@ -63,6 +65,61 @@
   }
 
   /* ---------- keyboard ---------- */
+  /* Try keys are at least 40px. Show as many as fit; the rest scroll.
+     Figures stay squeezed into the piano. */
+  const TRY_KEY_MIN = 40;
+  function tryWindow(view, whites, midis, bkw) {
+    const n = whites.length;
+    const fit = Math.min(n, Math.max(1, Math.floor(view / TRY_KEY_MIN)));
+    const keyW = view / fit;
+    const bed = n * keyW;
+    const bw = bkw == null ? 26 : bkw;
+    function box(m) {
+      const i = whites.indexOf(m);
+      if (i !== -1) return { left: i * keyW, right: (i + 1) * keyW };
+      let gap = -1;
+      for (let k = 0; k < n - 1; k++) {
+        if (whites[k] < m && whites[k + 1] > m) gap = k;
+      }
+      if (gap < 0) {
+        const near = m < whites[0] ? 0 : n - 1;
+        return { left: near * keyW, right: (near + 1) * keyW };
+      }
+      const left = (gap + 1) * keyW - bw / 2;
+      return { left: left, right: left + bw };
+    }
+    const maxScroll = Math.max(0, bed - view);
+    const boxes = (midis || []).filter((m) => m != null).map(box);
+    if (!boxes.length) return { fit: fit, keyW: keyW, bed: bed, scroll: 0 };
+    const needL = Math.min.apply(null, boxes.map((b) => b.left));
+    const needR = Math.max.apply(null, boxes.map((b) => b.right));
+    let minS = Math.max(0, needR - view);
+    let maxS = Math.min(maxScroll, needL);
+    if (minS > maxS + 0.01) {
+      return { fit: fit, keyW: keyW, bed: bed, scroll: Math.max(0, Math.min(needL, maxScroll)) };
+    }
+    const span = needR - needL;
+    let left = needL - (view - span) / 2;
+    if (left < minS) left = minS;
+    if (left > maxS) left = maxS;
+    const slice = Math.min(16, keyW / 3);
+    const onEdge = (x) => Math.abs(x / keyW - Math.round(x / keyW)) * keyW < 0.5;
+    const cut = (x) => {
+      const hideL = x > 0.5, hideR = x + view < bed - 0.5;
+      return (!hideL || !onEdge(x)) && (!hideR || !onEdge(x + view));
+    };
+    if (!cut(left)) {
+      const opts = [];
+      if (left + view < bed - 0.5) opts.push(left + slice);
+      if (left > 0.5) opts.push(left - slice);
+      for (let i = 0; i < opts.length; i++) {
+        const c = opts[i];
+        if (c < minS - 0.01 || c > maxS + 0.01) continue;
+        if (cut(c)) { left = Math.max(minS, Math.min(maxS, c)); break; }
+      }
+    }
+    return { fit: fit, keyW: keyW, bed: bed, scroll: left };
+  }
   function keyboard(opts) {
     const r = (opts.range || 'C4 C5').split(/\s+/);
     const whites = M.whiteRange(r[0], r[1]).map(M.midi);
@@ -74,7 +131,8 @@
     el.setAttribute('aria-label', opts.aria || 'מקלדת');
     const hl = opts.hl || {};
     const tag = opts.fig ? 'span' : 'button';
-    let html = '<div class="whites">';
+    let html = '<div class="kb-bed">';
+    html += '<div class="whites">';
     whites.forEach((m) => {
       const k = M.keyName(m);
       const type = opts.fig ? '' : ' type="button"';
@@ -90,6 +148,7 @@
         html += `<${tag} class="bk" data-m="${bm}"${type} style="left:calc(${i + 1} * 100% / ${n} - var(--bkw) / 2)" aria-label="${esc(name)}"></${tag}>`;
       }
     });
+    html += '</div>';
     el.innerHTML = html;
     if (!opts.fig) {
       el.querySelectorAll('[data-m]').forEach((b) => {
@@ -101,6 +160,65 @@
       const b = el.key(m); if (!b) return;
       b.classList.remove(cls); void b.offsetWidth; b.classList.add(cls);
       setTimeout(() => b.classList.remove(cls), 650);
+    };
+    /* Fit as many keys as 40px allows, then scroll the targets fully into view.
+       scrollLeft snaps to a device pixel, so a full window of targets is nudged back inside. */
+    el.place = (midis) => {
+      if (opts.fig) return;
+      const view = el.clientWidth;
+      if (!view) {
+        if (!el._wait && typeof requestAnimationFrame === 'function') {
+          el._wait = true;
+          requestAnimationFrame(() => { el._wait = false; el.place(midis); });
+        }
+        return;
+      }
+      const bed = el.querySelector('.kb-bed');
+      const keys = bed.querySelectorAll('.wk');
+      const bkw = parseFloat(getComputedStyle(el).getPropertyValue('--bkw')) || 26;
+      const show = midis || [];
+      const lay = tryWindow(view, whites, show, bkw);
+      const paint = (keyPx, scroll) => {
+        bed.style.width = (n * keyPx) + 'px';
+        keys.forEach((k) => { k.style.flex = '0 0 ' + keyPx + 'px'; });
+        bed.style.transform = '';
+        void bed.offsetWidth;
+        el.scrollLeft = scroll;
+        const fix = el.scrollLeft - scroll;
+        if (Math.abs(fix) > 0.01) bed.style.transform = 'translateX(' + fix + 'px)';
+      };
+      let keyPx = lay.keyW;
+      let scroll = lay.scroll;
+      const edges = () => {
+        const box = el.getBoundingClientRect();
+        let minL = box.right, maxR = box.left, any = false;
+        show.forEach((m) => {
+          const node = el.querySelector('[data-m="' + m + '"]');
+          if (!node) return;
+          any = true;
+          const r = node.getBoundingClientRect();
+          if (r.left < minL) minL = r.left;
+          if (r.right > maxR) maxR = r.right;
+        });
+        return { box: box, minL: minL, maxR: maxR, any: any };
+      };
+      paint(keyPx, scroll);
+      let edge = edges();
+      if (edge.any && edge.maxR - edge.minL > edge.box.width + 0.01 && lay.fit < n) {
+        keyPx -= (edge.maxR - edge.minL - edge.box.width + 0.1) / lay.fit;
+        scroll *= keyPx / lay.keyW;
+        paint(keyPx, scroll);
+        edge = edges();
+      }
+      if (edge.any) {
+        const overL = edge.box.left - edge.minL;
+        const overR = edge.maxR - edge.box.right;
+        if (overL > 0.01 || overR > 0.01) {
+          const cur = bed.style.transform ? parseFloat(bed.style.transform.replace(/[^-0-9.]/g, '')) : 0;
+          const dx = overL > 0.01 ? overL + 0.02 : -(overR + 0.02);
+          bed.style.transform = 'translateX(' + ((cur || 0) + dx) + 'px)';
+        }
+      }
     };
     return el;
   }
@@ -288,47 +406,77 @@
       <p class="note">${note}</p></div>`;
   }
 
+  /* Home sheet row. Not the map card: «הבא בתור» is a .tag, and a locked row stays a .ln. */
+  function homeRow(l, next) {
+    const idx = idxOf(l.id);
+    const open = K.unlocked(st(), LESSONS, idx);
+    const num = `<span class="n">${l.n}</span>`;
+    const title = `<b>${rich(l.title)}</b>`;
+    if (K.known(st(), l.id)) {
+      return `<button type="button" class="ln known" data-open="${idx}">${num}<span class="tx">${title}<span class="st">יודע</span></span></button>`;
+    }
+    if (K.played(st(), l.id)) {
+      return `<button type="button" class="ln done" data-open="${idx}">${num}<span class="tx">${title}<span class="st">${doneLine(l)}</span></span></button>`;
+    }
+    if (next && l.id === next.id) {
+      const resume = KU.resumable();
+      const rs = resume && resume.idx === idx ? ' data-resume="1"' : '';
+      return `<button type="button" class="ln next" data-open="${idx}"${rs}>${num}<span class="tx">${title}<span class="tag">הבא בתור</span></span></button>`;
+    }
+    if (l.side && open) {
+      return `<button type="button" class="ln" data-open="${idx}">${num}<span class="tx">${title}<span class="tag">חדש</span></span></button>`;
+    }
+    if (l.side) {
+      return `<button type="button" class="ln locked" data-open="${idx}" aria-disabled="true">${num}<span class="tx">${title}<span class="tag">חדש</span><span class="st">נפתח לפי הסדר</span></span></button>`;
+    }
+    if (open) {
+      return `<button type="button" class="ln" data-open="${idx}">${num}<span class="tx">${title}</span></button>`;
+    }
+    return `<button type="button" class="ln locked" data-open="${idx}" aria-disabled="true">${num}<span class="tx">${title}<span class="st">נפתח לפי הסדר</span></span></button>`;
+  }
+  function pathWorlds() {
+    return K.worldSummary(st(), WORLDS, LESSONS).filter((ws) => ws.lessons.length);
+  }
+  /* Side lessons stay on the sheet, but a world count is the main path only, so the
+     worlds add up to K.totals(). */
+  function worldCount(ws) {
+    const main = ws.lessons.filter((l) => !l.side);
+    return { done: main.filter((l) => K.played(st(), l.id)).length, count: main.length };
+  }
+  function homeSections(next, mark) {
+    const reach = next ? next.world : 0;
+    return pathWorlds().map((ws) => {
+      const later = next && ws.world.id > reach;
+      const wc = worldCount(ws);
+      const rows = ws.lessons.map((l) => {
+        if (mark && view.pick === l.id && !K.done(st(), l.id)) return pickBlock(l);
+        return mark ? rowHTML(l, { mark: true }) : homeRow(l, next);
+      }).join('');
+      return `<section${later ? ' class="later"' : ''}><div class="wh"><span class="n">${ws.world.id}</span><span class="tx">${esc(ws.world.title)}</span><span class="c">${wc.done} מתוך ${wc.count}</span></div><div class="list${mark ? ' mm' : ''}">${rows}</div></section>`;
+    }).join('');
+  }
+
   function renderPath() {
-    const s = st();
-    const tot = K.totals(s, LESSONS);
+    const tot = K.totals(st(), LESSONS);
     const next = nextLesson();
     const side = openSide();
-    const heroL = next || side;
-    const heroW = heroL ? worldOf(heroL) : WORLDS[WORLDS.length - 1];
-    const summaries = K.worldSummary(s, WORLDS, LESSONS);
-    const reach = next ? next.world : WORLDS[WORLDS.length - 1].id;
-    const openWs = [], locked = [];
-    /* Rows run through the world of «הבא בתור». Later worlds stay one quiet line,
-       even if a marked lesson has already unlocked something past this world. */
-    summaries.forEach((ws) => (ws.world.id <= reach ? openWs : locked).push(ws));
     const knownBit = tot.known ? ` · עוד ${tot.known} מסומן כידוע` : '';
-    let button = '';
-    if (next) {
-      const resume = KU.resumable();
-      button = `<button type="button" class="bonebtn" data-open="${idxOf(next.id)}"${resume && resume.idx === idxOf(next.id) ? ' data-resume="1"' : ''}><span><span class="lbl" style="display:block;font-weight:700">הבא בתור · שיעור ${next.n}</span>${esc(next.title)}</span>${SVG.arrowL}</button>`;
-    } else if (side) {
-      button = `<button type="button" class="bonebtn" data-open="${idxOf(side.id)}"><span><span class="lbl" style="display:block;font-weight:700">שיעור חדש · שיעור ${side.n}</span>${esc(side.title)}</span>${SVG.arrowL}</button>`;
+    if (view.mark) {
+      return `<header class="top"><p class="k" style="font-size:var(--t3)">סימון שיעורים</p><button type="button" class="chip" data-mark-end>סיום</button></header>
+        <section class="hd"><p style="font-size:var(--t3);font-weight:700;line-height:1.3">הקישו על שיעור שאתם כבר יודעים.</p><p class="lbl" style="margin-top:var(--s2);font-size:var(--t2)">שיעור שסומן לא נחשב כהושלם, והסימון סופי.</p></section>
+        <div class="sheet">${homeSections(next, true)}</div>${confirmHTML()}`;
     }
-    const rows = openWs.map((ws) => {
-      const w = ws.world;
-      return `<button type="button" class="wr${w.id === heroW.id ? ' cur' : ''}" data-world="${w.id}"><span class="n">${w.id}</span><span class="tx">${esc(w.title)}</span><span class="c">${ws.done} מתוך ${ws.lessons.length}</span></button>`;
-    }).join('');
-    let lock = '';
-    if (locked.length) {
-      const a = locked[0].world.id, b = locked[locked.length - 1].world.id;
-      const span = a === b ? `עולם ${a}` : `עולמות <span dir="ltr">${a}–${b}</span>`;
-      lock = `<div class="locked"><span class="n" aria-hidden="true"></span><div><b>${span} · נפתחים לפי הסדר</b><p class="lbl">${locked.map((ws) => esc(ws.world.title)).join(' · ')}</p></div></div>`;
-    }
-    const doneLine2 = next || side ? '' : '<p class="lbl" style="margin-top:var(--s4);font-size:var(--t2)">סיימתם את המסלול.</p>';
-    return `<header class="top"><span class="k" style="font-size:var(--t3)">הרמונה</span><button type="button" class="ib" data-settings aria-label="הגדרות">${SVG.gear}</button></header>
-      <main class="pad" style="padding-bottom:var(--s4)">
-        <p class="lbl" style="margin-top:var(--s2)">המסלול · אתם כאן</p>
-        <div class="hero"><span class="h">${heroW.id}</span><div style="padding-bottom:var(--s2)"><p class="k" style="font-size:var(--t4)">עולם</p><p style="font-size:var(--t3)">${esc(heroW.title)}</p></div></div>
-        <p class="lbl" style="margin-top:var(--s3);font-size:var(--t2)">${tot.done} מתוך ${tot.count} שיעורים הושלמו${knownBit}</p>
-        ${button ? `<div style="margin-top:var(--s5)">${button}</div>` : ''}
-        ${doneLine2}
-        <nav class="wl" aria-label="עולמות">${rows}${lock}</nav>
-      </main>`;
+    const finished = next || side ? '' : '<p class="lbl donepath" style="font-size:var(--t2)">סיימתם את המסלול.</p>';
+    const saved = view.saved ? `<p class="saved" role="status">${esc(view.saved)}</p>` : '';
+    return `<p class="lbl count">${tot.done} מתוך ${tot.count} שיעורים הושלמו${knownBit}</p>
+      ${finished}
+      ${saved}
+      <div class="sheet">
+        <div class="sheet-in">
+          <div class="qlrow"><button type="button" class="qlink" data-mark>לסמן מה שאני יודע</button></div>
+          ${homeSections(next, false)}
+        </div>
+      </div>`;
   }
 
   function renderMap(worldId) {
@@ -349,15 +497,16 @@
         return rowHTML(l, {});
       }).join('')}</div>`;
     }
+    const wc = worldCount(ws);
     const nxtW = WORLDS.find((x) => x.id === w.id + 1);
     const nxtSum = nxtW && K.worldSummary(st(), WORLDS, LESSONS).find((x) => x.world.id === nxtW.id);
-    const after = nxtSum ? `<p class="after">אחרי עולם ${w.id}: <b>עולם ${nxtW.id} · ${esc(nxtW.title)}</b> · ${nxtSum.lessons.length} שיעורים</p>` : '';
+    const after = nxtSum ? `<p class="after">אחרי עולם ${w.id}: <b>עולם ${nxtW.id} · ${esc(nxtW.title)}</b> · ${worldCount(nxtSum).count} שיעורים</p>` : '';
     const head = view.mark
       ? `<header class="top"><p class="k" style="font-size:var(--t3)">סימון שיעורים</p><button type="button" class="chip" data-mark-end>סיום</button></header>
          <section class="hd"><p style="font-size:var(--t3);font-weight:700;line-height:1.3">הקישו על שיעור שאתם כבר יודעים.</p><p class="lbl" style="margin-top:var(--s2);font-size:var(--t2)">שיעור שסומן לא נחשב כהושלם, והסימון סופי.</p></section>`
       : `<header class="top"><button type="button" class="ib" data-back aria-label="חזרה למסלול">${SVG.back}</button><button type="button" class="qlink" data-mark>לסמן מה שאני יודע</button></header>
          <section class="hd"><p class="lbl" style="font-weight:700">עולם ${w.id}</p><h1 class="k">${esc(w.title)}</h1><p class="sub">${esc(w.sub)}</p>
-         <div class="prog"><div class="seg" aria-hidden="true">${segHTML(ws.lessons)}</div><b>${ws.done} מתוך ${ws.lessons.length} הושלמו</b>${knownBit}</div>
+         <div class="prog"><div class="seg" aria-hidden="true">${segHTML(ws.lessons)}</div><b>${wc.done} מתוך ${wc.count} הושלמו</b>${knownBit}</div>
          ${view.saved ? `<p class="saved" role="status">${esc(view.saved)}</p>` : ''}</section>`;
     return `<div class="col1">${head}</div><main class="sheet">${list}${view.mark ? '' : after}</main>${confirmHTML()}`;
   }
@@ -411,13 +560,13 @@
     const host = $('kidsHome'); if (!host) return;
     document.body.classList.add('c-path');
     document.body.classList.toggle('c-map', view.name === 'map');
-    host.className = view.name === 'map' ? 'map' : '';
+    host.className = view.name === 'map' ? 'map' : 'home';
     host.innerHTML = view.name === 'map' ? renderMap(view.world) : renderPath();
+    document.body.classList.toggle('is-mark', !!view.mark);
+    if (window.HPGame && HPGame.syncShell) HPGame.syncShell();
     bindHome(host);
   };
   function bindHome(host) {
-    const set = host.querySelector('[data-settings]');
-    if (set) set.onclick = () => { const box = $('kidsSettings'); if (box) box.hidden = false; syncMute(); };
     const back = host.querySelector('[data-back]');
     if (back) back.onclick = () => { view = { name: 'path', world: null, mark: false, pick: null, confirm: null, saved: '' }; KU.renderHome(); };
     host.querySelectorAll('[data-world]').forEach((b) => {
@@ -481,8 +630,10 @@
     const host = $('progKids'); if (!host) return;
     const s = st();
     const tot = K.totals(s, LESSONS);
-    const rows = K.worldSummary(s, WORLDS, LESSONS).map((ws) =>
-      `<div class="k-prow"><b>${esc(ws.world.title)}</b><span>${ws.done} מתוך ${ws.lessons.length}${ws.known ? ' · ' + ws.known + ' ידוע' : ''}</span></div>`).join('');
+    const rows = pathWorlds().map((ws) => {
+      const wc = worldCount(ws);
+      return `<div class="k-prow"><b>${esc(ws.world.title)}</b><span>${wc.done} מתוך ${wc.count}${ws.known ? ' · ' + ws.known + ' ידוע' : ''}</span></div>`;
+    }).join('');
     host.innerHTML = `<div class="k-psum"><div><b>${tot.done}/${tot.count}</b><span>הושלמו</span></div><div><b>${tot.known}</b><span>ידוע</span></div></div>${rows}`;
   };
 
@@ -498,6 +649,7 @@
   }
   function clearResume() { try { localStorage.removeItem(K.RESUME_KEY); } catch (e) {} }
   KU.resumable = () => K.resumeState(st(), LESSONS, loadResume());
+  KU.lessonLive = function () { return !!L; };
 
   KU.open = function (idx, from) {
     const lesson = LESSONS[idx];
@@ -514,17 +666,17 @@
     renderLesson();
   };
   function showLessonScreen() {
-    ['home', 'drills', 'practice', 'progress', 'summary', 'lesson'].forEach((id) => { const el = $('screen-' + id); if (el) el.hidden = id !== 'lesson'; });
+    ['home', 'drills', 'practice', 'progress', 'summary', 'lesson', 'settings'].forEach((id) => { const el = $('screen-' + id); if (el) el.hidden = id !== 'lesson'; });
   }
   KU.onRoute = function (name) {
-    document.body.classList.toggle('in-lesson', name === 'lesson');
-    document.body.classList.toggle('c-path', name === 'home');
-    if (name !== 'home') {
-      document.body.classList.remove('c-map');
-      const box = $('kidsSettings'); if (box) box.hidden = true;
+    if (name !== 'home') document.body.classList.remove('c-map');
+    if (name !== 'lesson') {
+      stopSound();
+      L = null;
+      if (name === 'home') KU.renderHome();
     }
-    if (name !== 'lesson') { stopSound(); if (name === 'home') KU.renderHome(); }
-    if (name === 'lesson' && !L) { setTimeout(() => HPGame.route('home'), 0); }
+    if (name === 'settings') syncMute();
+    if (name === 'lesson' && !L) { setTimeout(() => HPGame.route('home', { replace: true }), 0); }
   };
   function exitLesson() {
     stopSound();
@@ -535,7 +687,8 @@
     view.mark = false;
     view.pick = null;
     view.confirm = null;
-    if (window.HPGame) HPGame.route('home');
+    if (window.HPGame && HPGame.exitLessonHome) HPGame.exitLessonHome();
+    else if (window.HPGame) HPGame.route('home', { replace: true });
   }
 
   function stepsBar() {
@@ -565,6 +718,26 @@
     }
     return { title, body };
   }
+  /* A colon that introduces a Hebrew explanation moves that explanation into
+     the body. A colon that only names notes, a chord, or a joiner (ו־ ו ואז עד)
+     stays in the title. */
+  function explainsAfter(after) {
+    let t = String(after).replace(/\{[^}]*\}/g, ' ');
+    t = t.replace(/\*([^*]+)\*/g, '$1');
+    t = t.replace(/ואז/g, ' ').replace(/ו־/g, ' ').replace(/עד/g, ' ');
+    t = t.replace(/(^|[\s,.;])ו(?=$|[\s,.;])/g, ' ');
+    return /[א-ת]/.test(t);
+  }
+  function sayParts(s) {
+    const sp = splitSay(s);
+    const idx = sp.title.indexOf(':');
+    if (idx < 0 || !explainsAfter(sp.title.slice(idx + 1))) return sp;
+    const title = sp.title.slice(0, idx + 1);
+    const moved = sp.title.slice(idx + 1).replace(/^\s+/, '');
+    const body = sp.body ? moved + ' ' + sp.body : moved;
+    return { title: title, body: body };
+  }
+  function afterTry(i, n) { return i < n - 1 ? 'try' : 'quiz'; }
 
   function renderLesson() {
     const scr = $('screen-lesson'); if (!scr || !L) return;
@@ -594,7 +767,7 @@
     const ls = L.lesson;
     if (L.phase === 'learn') { if (L.i < ls.learn.length - 1) go('learn', L.i + 1); else go('hear'); }
     else if (L.phase === 'hear') go('try');
-    else if (L.phase === 'try') { if (L.i < ls.try.length - 1) go('try', L.i + 1); else go('quiz'); }
+    else if (L.phase === 'try') { const nxt = afterTry(L.i, ls.try.length); go(nxt, nxt === 'try' ? L.i + 1 : 0); }
     else if (L.phase === 'quiz') { if (L.i < ls.quiz.length - 1) go('quiz', L.i + 1); else finish(); }
   }
   function prevStep() {
@@ -602,7 +775,12 @@
     else if (L.phase === 'hear') go('learn', L.lesson.learn.length - 1);
     else if (L.phase === 'try') { if (L.i > 0) go('try', L.i - 1); else go('hear'); }
   }
-  const footNext = (label) => `<div class="foot">${L && canBack() ? `<button type="button" class="ghost" data-act="back">${SVG.arrowR}הקודם</button>` : ''}<button type="button" class="big" data-act="next">${label}${SVG.arrowL}</button></div>`;
+  const footNext = (label) => tryFoot(true, label);
+  function tryFoot(done, label) {
+    const back = L && canBack() ? `<button type="button" class="ghost" data-act="back">${SVG.arrowR}הקודם</button>` : '';
+    if (!done) return `<div class="foot">${back}<button type="button" class="quiet" data-act="next">דלגו</button></div>`;
+    return `<div class="foot">${back}<button type="button" class="big" data-act="next">${label || 'הבא'}${SVG.arrowL}</button></div>`;
+  }
   function canBack() {
     if (!L) return false;
     if (L.phase === 'learn') return L.i > 0;
@@ -612,7 +790,7 @@
 
   function learnHTML() {
     const scr = L.lesson.learn[L.i];
-    const parts = splitSay(scr.t);
+    const parts = sayParts(scr.t);
     return `<div class="task"><p class="step">מבינים · ${L.i + 1} מתוך ${L.lesson.learn.length}</p>
       <h1 tabindex="-1" data-focus>${rich(parts.title)}</h1>
       ${parts.body ? `<p class="body">${rich(parts.body)}</p>` : ''}
@@ -642,11 +820,12 @@
       if (rest === '.') rest = '';
       head = `<p class="lead">${rich(lead)}</p><h1 style="font-size:var(--t5);line-height:1;margin-top:var(--s1)" tabindex="-1" data-focus>${esc(he)}</h1>${rest ? `<p class="body" style="margin-top:var(--s1)">${rich(rest)}</p>` : ''}`;
     } else {
-      head = `<h1 tabindex="-1" data-focus>${rich(t.p)}</h1>`;
+      const parts = sayParts(t.p);
+      head = `<h1 tabindex="-1" data-focus>${rich(parts.title)}</h1>${parts.body ? `<p class="body">${rich(parts.body)}</p>` : ''}`;
     }
     const dots = t.mode === 'one' ? '' : `<div class="dots" role="progressbar" aria-label="צלילים שנוגנו" aria-valuenow="0" aria-valuemax="${notes.length}">${notes.map(() => '<i></i>').join('')}</div><p class="dotsl">0 מתוך ${notes.length} צלילים</p>`;
     return `<div class="task"><p class="step">מנסים · ${L.i + 1} מתוך ${L.lesson.try.length}</p>${head}${dots}<div class="k-kb-host"></div><p class="k-fb" role="status" aria-live="polite"></p></div>
-      <div class="foot"><button type="button" class="ghost" data-act="back">${SVG.arrowR}הקודם</button><button type="button" class="quiet" data-act="next">דלגו</button></div>`;
+      ${tryFoot(false)}`;
   }
   function mountTry(stage) {
     const t = tryTask();
@@ -665,8 +844,10 @@
       if (M.keyName(a).white) hl[a] = 'start';
       if (M.keyName(b).white && b !== a) hl[b] = 'end';
     }
+    const span = targets.map((x) => x.name);
+    if (t.mark) span.push(t.mark);
     const kb = keyboard({
-      range: t.range || 'C4 C5', hl,
+      range: M.expandTryRange(t.range, span), hl,
       onTap(m, el) {
         if (audio()) audio().note(m);
         if (finished) return;
@@ -720,9 +901,20 @@
       const praise = t.chord ? `מעולה! בניתם {${t.chord}}.` : t.mode === 'seq' ? 'מעולה! ניגנתם את כל הצלילים.' : 'מעולה!';
       fb.className = 'k-fb good';
       fb.innerHTML = rich(praise);
+      const foot = stage.querySelector('.foot');
+      if (foot) {
+        foot.outerHTML = tryFoot(true, 'הבא');
+        const neu = stage.querySelector('.foot');
+        neu.querySelectorAll('[data-act="next"]').forEach((b) => { b.onclick = nextStep; });
+        neu.querySelectorAll('[data-act="back"]').forEach((b) => { b.onclick = prevStep; });
+      }
     }
     const host = stage.querySelector('.k-kb-host');
     host.appendChild(kb);
+    const show = targets.map((x) => x.midi);
+    if (t.mark) show.push(M.midi(t.mark));
+    kb.place(show);
+    requestAnimationFrame(() => kb.place(show));
     if (t.mode === 'seq' && targets.length) {
       const letter = M.keyName(targets[0].midi).letter;
       host.insertAdjacentHTML('afterend', tryLegend(letter));
@@ -868,6 +1060,10 @@
     if (e.key === 'Escape' && L && document.body.classList.contains('in-lesson')) exitLesson();
   });
 
+  KU.openSettings = function () {
+    if (window.HPGame && HPGame.route) HPGame.route('settings');
+    else syncMute();
+  };
   function syncMute() {
     const b = $('setMute');
     if (!b || !hp()) return;
@@ -882,8 +1078,6 @@
     save();
     syncMute();
   };
-  const setClose = $('setClose');
-  if (setClose) setClose.onclick = () => { $('kidsSettings').hidden = true; };
   const openProg = $('openProgress');
   if (openProg) openProg.onclick = () => { if (window.HPGame) HPGame.route('progress'); };
 
@@ -894,7 +1088,7 @@
     const deltas = K.restoreUpTo(st(), LESSONS, n);
     queue(deltas);
     try { const r = JSON.parse(localStorage.getItem(K.RESUME_KEY)); if (r && LESSONS.findIndex((l) => l.id === r.id) < n) localStorage.removeItem(K.RESUME_KEY); } catch (e) {}
-    try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) { location.hash = '#home'; }
+    try { history.replaceState({ hp: 1, screen: 'home' }, '', location.pathname + location.search + '#home'); } catch (e) { location.hash = '#home'; }
     if (window.HPGame && HPGame.route) HPGame.route('home'); else KU.renderHome();
     KU.refresh();
     toast('ההתקדמות שוחזרה: שיעורים 1 עד ' + n + ' מסומנים כגמורים');
@@ -905,5 +1099,12 @@
     if (document.readyState === 'complete') run(); else window.addEventListener('load', run, { once: true });
   }
 
-  KU._test = { rich, prettyTok };
+  KU._test = {
+    rich, prettyTok, sayParts, tryFoot, afterTry, tryWindow,
+    setMark(on) {
+      view.mark = !!on;
+      document.body.classList.toggle('is-mark', view.mark);
+      if (window.HPGame && HPGame.syncShell) HPGame.syncShell();
+    },
+  };
 })();

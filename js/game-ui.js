@@ -4,7 +4,7 @@
   const G = (window.HPGame = {});
   const TOPIC_HE = { intervals: 'מרווחים', modes: 'מודוסים', chroma: 'דרגות כרומטיות' };
   const LOG_HE = Object.assign({ kids: 'שיעור ג׳אז' }, TOPIC_HE);
-  const ROUTES = ['home', 'drills', 'practice', 'progress', 'summary', 'lesson'];
+  const ROUTES = ['home', 'drills', 'practice', 'progress', 'summary', 'lesson', 'settings'];
   function kids() { return window.HPKids; }
   const TOPIC_DESC = {
     intervals: 'ספירה, שמות ובנייה לפי הספר',
@@ -22,19 +22,76 @@
   let routeName = 'home';
   let lastLevel = 1;
 
-  G.route = function (name) {
+  function parseRoute(hash) {
+    const h = String(hash || '').replace(/^#/, '').split('?')[0];
+    if (/^restore-kids=\d{1,3}$/.test(h)) return null;
+    return ROUTES.includes(h) ? h : 'home';
+  }
+  /* The bottom bar is on the shell screens. The lesson, the practice quiz, and mark mode take the full screen. */
+  G.shellOpen = function (name, mark) {
+    if (mark || name === 'lesson' || name === 'practice') return false;
+    return true;
+  };
+  G.syncShell = function () {
+    const mark = document.body.classList.contains('is-mark');
+    document.body.classList.toggle('shell-off', !G.shellOpen(routeName, mark));
+  };
+  let lessonFrom = null;
+  /* Every entry this app pushes carries this marker. It survives reload and
+     Back/Forward, unlike a variable cleared when the page loads again. */
+  function histMark(screen) { return { hp: 1, screen: screen }; }
+  G.histMark = histMark;
+  function lessonOpen() {
+    return !!(kids() && kids().lessonLive && kids().lessonLive());
+  }
+  function writeHist(name, replace) {
+    const next = '#' + name;
+    const state = histMark(name);
+    const same = (location.hash || '') === next;
+    try {
+      if (replace) history.replaceState(state, '', next);
+      else if (!same) history.pushState(state, '', next);
+      else if (!(history.state && history.state.hp)) history.replaceState(state, '', next);
+    } catch (e) {
+      if (!same) location.hash = next;
+    }
+  }
+  function paint(name) {
+    /* #lesson with nothing open. An entry we pushed has history.state.hp, so the one
+       before it is inside the app: step back without painting. A bookmark, a shared
+       link, or a fresh tab has no marker: replace this entry with #home. Never step
+       back out of the app, and never leave #home written twice. */
+    if (name === 'lesson' && !lessonOpen()) {
+      const owned = history.state && history.state.hp;
+      if (owned && history.length > 1) {
+        /* back() navigates after this function returns. Do not also replace the entry. */
+        history.back();
+        return;
+      }
+      G.route('home', { replace: true });
+      return;
+    }
+    if (name === 'lesson' && routeName !== 'lesson') lessonFrom = routeName;
     routeName = name;
     G.clearCelebrations();
     ROUTES.forEach(function (id) {
       const el = $('screen-' + id);
       if (el) el.hidden = id !== name;
     });
-    const drillish = name === 'drills' || name === 'practice' || name === 'summary';
+    const active = name === 'home' || name === 'drills' || name === 'progress' ? name : '';
     document.querySelectorAll('.nav-i').forEach(function (b) {
-      const on = b.dataset.route === name || (drillish && b.dataset.route === 'drills');
+      const on = !!active && b.dataset.route === active;
       b.classList.toggle('on', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    const back = $('shellBack');
+    if (back) back.hidden = name !== 'settings';
+    document.body.classList.toggle('c-path', name === 'home');
+    document.body.classList.toggle('c-prac', name === 'drills' || name === 'settings');
+    document.body.classList.toggle('c-page', name === 'progress' || name === 'summary');
+    document.body.classList.toggle('in-lesson', name === 'lesson');
+    document.body.classList.toggle('in-quiz', name === 'practice');
+    if (name !== 'home') document.body.classList.remove('is-mark');
     if (name === 'practice') {
       if (hp() && hp().renderAll) hp().renderAll();
       G.refreshHud();
@@ -42,8 +99,33 @@
     if (name === 'drills') G.renderDrills();
     if (name === 'progress') G.renderProgress();
     if (kids() && kids().onRoute) kids().onRoute(name);
+    G.syncShell();
+    painted = true;
     if (name !== 'lesson') window.scrollTo(0, 0);
-    try { history.replaceState(null, '', '#' + (name === 'summary' ? 'practice' : name === 'lesson' ? 'home' : name)); } catch (e) {}
+  }
+  let painted = false;
+  function onHash() {
+    const name = parseRoute(location.hash);
+    if (!name) return;
+    /* G.route already painted this hash. A second paint would build another quiz question. */
+    if (painted && name === routeName) return;
+    G.route(name, { fromHash: true });
+  }
+  /* Each screen change sets the hash, which pushes a history entry. The screen is shown
+     before route() returns: hashchange is async, and the lesson piano measures on the way out. */
+  G.route = function (name, opt) {
+    opt = opt || {};
+    if (!ROUTES.includes(name)) name = 'home';
+    if (!opt.fromHash) writeHist(name, !!opt.replace);
+    paint(name);
+  };
+  /* × from a lesson opened on the path: pop back to the home entry already there.
+     Replacing #lesson with #home left #home twice, so the first back was a no-op. */
+  G.exitLessonHome = function () {
+    const from = lessonFrom;
+    lessonFrom = null;
+    if (from === 'home' && history.length > 1) history.back();
+    else G.route('home', { replace: true });
   };
 
   function hudHTML() {
@@ -98,50 +180,29 @@
     if (kids() && routeName === 'home') kids().renderHome();
   };
 
-  /* "advanced drills" screen (the former home) */
+  /* "advanced drills" screen: the תרגול section */
   G.renderDrills = function () {
     const C = core(); if (!C) return;
     const s = st();
-    $('homeHud').innerHTML = hudHTML();
-    bindMute($('homeHud'));
     const day = C.dailyProgress(s);
-    $('homeGoalLabel').textContent = day.answered + '/' + day.goal;
-    $('homeGoalFill').style.width = Math.min(100, Math.round(100 * day.answered / day.goal)) + '%';
-    $('homeGoalMeta').textContent = day.done
+    const meta = $('homeGoalMeta');
+    if (meta) meta.textContent = day.done
       ? 'המטרה הושלמה להיום. אפשר להמשיך לתרגל חופשי.'
       : 'עוד ' + Math.max(0, day.goal - day.answered) + ' שאלות למטרה היומית · רצף ' + C.effectiveStreak(s.streak, C.today()) + ' ימים';
     const topics = $('homeTopics');
+    if (!topics) return;
     topics.innerHTML = Object.keys(TOPIC_HE).map(function (k) {
       const ids = (hp().EX && hp().EX[k]) ? hp().EX[k].types.map(function (t) { return t.id; }) : [];
       const acc = C.topicAccuracy(s.stats, ids);
       const pct = acc.pct == null ? '—' : acc.pct + '%';
-      return '<button type="button" class="topic-card" data-topic="' + k + '"><b>' + TOPIC_HE[k] + '</b><span>' + TOPIC_DESC[k] + '</span><span class="pct">דיוק ' + pct + (acc.t ? ' · ' + acc.t + ' שאלות' : '') + '</span></button>';
+      return '<button type="button" class="ln" data-topic="' + k + '"><span class="tx"><b>' + TOPIC_HE[k] + '</b><span class="st">' + TOPIC_DESC[k] + '</span></span><span class="st">דיוק ' + pct + (acc.t ? ' · ' + acc.t + ' שאלות' : '') + '</span></button>';
     }).join('');
-    topics.querySelectorAll('.topic-card').forEach(function (b) {
+    topics.querySelectorAll('[data-topic]').forEach(function (b) {
       b.onclick = function () {
         hp().setTopic(b.dataset.topic);
         G.route('practice');
       };
     });
-    // weak tip
-    let weak = null, worst = 1;
-    Object.keys(s.stats || {}).forEach(function (id) {
-      if (id.indexOf('kids-') === 0) return; /* learning-path progress, not drill accuracy */
-      const x = s.stats[id];
-      if (x && x.t >= 5) {
-        const a = x.r / x.t;
-        if (a < worst) { worst = a; weak = id; }
-      }
-    });
-    const box = $('homeWeak');
-    if (weak && worst < 0.85) {
-      let title = weak;
-      Object.values(hp().EX || {}).forEach(function (t) {
-        t.types.forEach(function (x) { if (x.id === weak) title = x.title; });
-      });
-      box.hidden = false;
-      $('homeWeakText').textContent = title + ' · ' + Math.round(100 * worst) + '% הצלחה';
-    } else box.hidden = true;
   };
 
   G.renderProgress = function () {
@@ -293,16 +354,20 @@
     if (sumAgain) sumAgain.onclick = function () { st().session = null; save(); G.route('practice'); };
     const sumHome = $('sumHome');
     if (sumHome) sumHome.onclick = function () { G.route('drills'); };
-    const od = $('openDrills');
-    if (od) od.onclick = function () { G.route('drills'); };
-    const bp = $('backToPath');
-    if (bp) bp.onclick = function () { G.route('home'); };
+    const quizBack = $('quizBack');
+    if (quizBack) quizBack.onclick = function () { G.route('drills'); };
     const sumProg = $('sumProg');
     if (sumProg) sumProg.onclick = function () { G.route('progress'); };
-
-    const hash = (location.hash || '#home').replace(/^#/, '') || 'home';
-    const initial = ['home', 'drills', 'practice', 'progress'].includes(hash) ? hash : 'home';
-    G.route(initial);
+    const shellBack = $('shellBack');
+    if (shellBack) shellBack.onclick = function () {
+      if (history.length > 1) history.back();
+      else G.route('home');
+    };
+    window.addEventListener('hashchange', onHash);
+    if (!location.hash) {
+      try { history.replaceState(histMark('home'), '', '#home'); } catch (e) {}
+    }
+    onHash();
   };
 
   if (document.readyState === 'loading') {
