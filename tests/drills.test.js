@@ -552,12 +552,15 @@ check('new drill copy, SVG accidentals, and en dash chains', () => {
   const gap = DQ.qFn251Gap('C');
   const qAt = gap.prompt.search(/מה חסר|מה האקורד האמצעי/);
   assert.ok(qAt > 0 && gap.prompt.indexOf('class="formula"') < qAt);
-  assert.ok(gap.prompt.includes('\u2013'));
+  assert.ok(gap.prompt.includes('acc-go'));
+  assert.ok(gap.prompt.includes('stroke="currentColor"'));
   assert.ok(!gap.prompt.includes('\u2192'));
+  assert.ok(!gap.prompt.includes('\u2013'));
   const chain = DQ.qFn251Chain('Bb', KEYS[2], false);
   assert.ok(chain.prompt.includes('מהו ה־II-V-I בסולם הזה?'));
   assert.ok(chain.choices.some((c) => c.label.includes('acc-flat')));
-  assert.ok(chain.choices.every((c) => c.label.includes('\u2013') && !uni.test(strip(c.label))));
+  assert.ok(chain.choices.every((c) => c.label.includes('acc-go') && c.label.includes('<bdi dir="ltr">') && !uni.test(strip(c.label))));
+  assert.ok(chain.explain().includes('acc-go'));
   const fromV = DQ.qFn251Chain('C', KEYS[2], true);
   assert.ok(fromV.prompt.includes('זו הדומיננטה. מה המהלך המלא?'));
   const role = DQ.qFnRoleRoman(5);
@@ -571,46 +574,62 @@ check('new drill copy, SVG accidentals, and en dash chains', () => {
   assert.ok(root9.prompt.includes('איזה צליל הוא ה־'));
   assert.ok(root9.prompt.includes('של '));
   assert.ok(!root9.prompt.includes('מה הטנשן'));
-  const hold = DQ.qHmOne('C', 'C');
-  assert.ok(hold.prompt.includes('סולם:'));
-  assert.ok(hold.prompt.includes('צליל:'));
+  const hold = DQ.qHmOne('C', 'E');
+  assert.ok(hold.prompt.includes('בסולם '));
+  assert.ok(hold.prompt.includes('איזה אקורד מכיל את הצליל '));
+  assert.ok(hold.prompt.includes('data-sym="C"') && hold.prompt.includes('data-sym="E"'));
+  assert.ok(!hold.prompt.includes('class="formula"'));
   assert.ok(hold.explain().includes('נמצא ב־'));
-  assert.strictEqual(findType('dg-build').title, 'בנו את אקורד הדרגה');
-  assert.strictEqual(findType('dg-name').title, 'זהו דרגה וסולם');
-  assert.strictEqual(findType('fn-251').title, 'השלימו II-V-I');
+  const holdAll = DQ.qHmAll('C', 'E');
+  assert.ok(holdAll.prompt.includes('אילו אקורדים מכילים את הצליל '));
+  assert.ok(holdAll.prompt.includes('סמנו את כולם'));
+  assert.strictEqual(findType('dg-build').title, 'בניית אקורד הדרגה');
+  assert.strictEqual(findType('dg-name').title, 'זיהוי דרגה וסולם');
+  assert.strictEqual(findType('fn-251').title, 'השלמת II-V-I');
   assert.strictEqual(findType('tn-what').title, 'טנשנים');
   assert.strictEqual(findType('hm-holds').title, 'איזה אקורד מכיל את הצליל');
-  assert.ok(html.includes('בחרו ${nPick} צלילים (בכל אוקטבה) ולחצו "בדקו"'));
+  assert.ok(DQ.qFn251Build('C', 0).prompt.includes('בנו את אקורד הטיול ('));
+  assert.ok(DQ.qFn251Build('C', 1).prompt.includes('בנו את האקורד שמוביל הביתה ('));
+  assert.ok(DQ.qFn251Build('C', 2).prompt.includes('בנו את אקורד הבית ('));
+  assert.ok(DQ.qFn251FromHome('C', 0).prompt.includes('זה הבית. בנו את אקורד הטיול שלו ('));
+  assert.ok(DQ.qFn251FromHome('C', 1).prompt.includes('זה הבית. בנו את האקורד שמוביל אליו ('));
+  const mode = DQ.qDgModeName('C', 1).explain();
+  assert.ok(mode.includes('ולכן המודוס'));
+  assert.ok(!mode.includes('הוא דרגה'));
+  const named = DQ.qDgRoman('C', 4).explain();
+  assert.ok(named.includes('בסולם '));
+  assert.ok(!named.includes('הוא דרגה'));
+  const roleChord = DQ.qFnRoleChord('E', 5).explain();
+  assert.ok(roleChord.startsWith('<span class="said">בסולם ') || roleChord.includes('בסולם '));
+  assert.ok(roleChord.includes(': '));
+  assert.ok(!roleChord.includes('הוא דרגה'));
+  const ninth = DQ.qTnKey('C', 5, '9', false).explain();
+  assert.ok(ninth.includes('data-sym="A"') && ninth.includes('data-sym="G"') && ninth.includes('data-sym="2"'));
+  assert.ok(ninth.includes('אוקטבה למעלה'));
+  assert.ok(DQ.qTnKey('C', 2, '11', false).explain().includes('data-sym="4"'));
+  assert.ok(DQ.qTnKey('C', 1, '13', false).explain().includes('data-sym="6"'));
+  assert.ok(html.includes('בחרו ${nPick} צלילים, באיזו אוקטבה שתרצו, ולחצו «בדקו»'));
+  assert.ok(html.includes('.choice > span'));
   assert.ok(html.includes("pluralDrill() ? 'בדקו'"));
   assert.ok(html.includes('<p class="sub">מרווחים, מודוסים, דרגות ותפקידים'));
   assert.ok('סאב־דומיננטה'.length > 10);
   assert.ok('מיקסולידי'.length <= 10);
 });
 
-check('drill keyboard plans 15 white keys and a 40px window on the target notes', () => {
-  assert.strictEqual(kbPlan(360, [0, 4, 7, 11]).whites, 15);
-  assert.strictEqual(kbPlan(390, []).blacks, 10);
+check('drill keyboard opens on the low C and the scroll ignores the answer', () => {
+  assert.strictEqual(kbPlan(360).whites, 15);
+  assert.strictEqual(kbPlan(390).blacks, 10);
   assert.ok(html.includes('class="key w"'));
-  for (const view of [360, 390]) {
-    const plan = kbPlan(view, [10, 2, 5, 9]);
-    assert.strictEqual(plan.fit, 9, 'phone shows 9 white keys at ' + view);
-    assert.ok(plan.keyW >= 40, view + ' ' + plan.keyW);
-    plan.boxes.forEach((b) => {
-      assert.ok(b.left >= plan.scroll - 0.6);
-      assert.ok(b.right <= plan.scroll + view + 0.6);
-    });
+  assert.ok(!html.includes('kb.place([pc(q.steps'));
+  const sets = [[], [0], [0, 4, 7, 11], [10, 2, 5, 9], [1, 3, 6, 8, 10], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]];
+  for (const view of [360, 390, 944, 1165]) {
+    const plans = sets.map((pcs) => kbPlan(view, pcs));
+    assert.ok(plans.every((p) => p.scroll === 0), 'scroll follows the answer at ' + view);
+    assert.ok(plans.every((p) => p.scroll === plans[0].scroll && p.fit === plans[0].fit && p.keyW === plans[0].keyW));
+    assert.ok(plans[0].keyW >= 40);
+    if (view >= 600) assert.strictEqual(plans[0].fit, 15);
+    else assert.strictEqual(plans[0].fit, 9);
   }
-  for (const view of [944, 1165]) {
-    const plan = kbPlan(view, [1, 3, 6, 8, 10]);
-    assert.strictEqual(plan.fit, 15);
-    assert.ok(plan.bed <= view + 0.01);
-    assert.strictEqual(plan.scroll, 0);
-  }
-  const phone = kbPlan(390, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-  phone.boxes.forEach((b) => {
-    assert.ok(b.left >= phone.scroll - 0.6);
-    assert.ok(b.right <= phone.scroll + 390 + 0.6);
-  });
 });
 
 console.log(`\n${passed} checks passed`);
