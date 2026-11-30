@@ -559,7 +559,7 @@ check('new drill copy, SVG accidentals, and en dash chains', () => {
   const chain = DQ.qFn251Chain('Bb', KEYS[2], false);
   assert.ok(chain.prompt.includes('מהו ה־II-V-I בסולם הזה?'));
   assert.ok(chain.choices.some((c) => c.label.includes('acc-flat')));
-  assert.ok(chain.choices.every((c) => c.label.includes('acc-go') && c.label.includes('<bdi dir="ltr">') && !uni.test(strip(c.label))));
+  assert.ok(chain.choices.every((c) => c.label.includes('acc-go') && c.label.includes('dir="ltr"') && !uni.test(strip(c.label))));
   assert.ok(chain.explain().includes('acc-go'));
   const fromV = DQ.qFn251Chain('C', KEYS[2], true);
   assert.ok(fromV.prompt.includes('זו הדומיננטה. מה המהלך המלא?'));
@@ -588,11 +588,18 @@ check('new drill copy, SVG accidentals, and en dash chains', () => {
   assert.strictEqual(findType('fn-251').title, 'השלמת II-V-I');
   assert.strictEqual(findType('tn-what').title, 'טנשנים');
   assert.strictEqual(findType('hm-holds').title, 'איזה אקורד מכיל את הצליל');
-  assert.ok(DQ.qFn251Build('C', 0).prompt.includes('בנו את אקורד הטיול ('));
-  assert.ok(DQ.qFn251Build('C', 1).prompt.includes('בנו את האקורד שמוביל הביתה ('));
-  assert.ok(DQ.qFn251Build('C', 2).prompt.includes('בנו את אקורד הבית ('));
-  assert.ok(DQ.qFn251FromHome('C', 0).prompt.includes('זה הבית. בנו את אקורד הטיול שלו ('));
-  assert.ok(DQ.qFn251FromHome('C', 1).prompt.includes('זה הבית. בנו את האקורד שמוביל אליו ('));
+  const built = DQ.qFn251Build('C', 2);
+  assert.ok(built.prompt.includes('בנו את אקורד הבית.'));
+  assert.ok(built.prompt.includes('data-sym="Imaj7"'));
+  assert.ok(!built.prompt.includes('הבית ('));
+  assert.ok(DQ.qFn251Build('C', 0).prompt.includes('בנו את אקורד הטיול.'));
+  assert.ok(!DQ.qFn251Build('C', 0).prompt.includes('הטיול ('));
+  assert.ok(DQ.qFn251Build('C', 1).prompt.includes('בנו את האקורד שמוביל הביתה.'));
+  assert.ok(!DQ.qFn251Build('C', 1).prompt.includes('הביתה ('));
+  assert.ok(DQ.qFn251FromHome('C', 0).prompt.includes('זה הבית. בנו את אקורד הטיול שלו.'));
+  assert.ok(!DQ.qFn251FromHome('C', 0).prompt.includes('שלו ('));
+  assert.ok(DQ.qFn251FromHome('C', 1).prompt.includes('זה הבית. בנו את האקורד שמוביל אליו.'));
+  assert.ok(!DQ.qFn251FromHome('C', 1).prompt.includes('אליו ('));
   const mode = DQ.qDgModeName('C', 1).explain();
   assert.ok(mode.includes('ולכן המודוס'));
   assert.ok(!mode.includes('הוא דרגה'));
@@ -605,7 +612,8 @@ check('new drill copy, SVG accidentals, and en dash chains', () => {
   assert.ok(!roleChord.includes('הוא דרגה'));
   const ninth = DQ.qTnKey('C', 5, '9', false).explain();
   assert.ok(ninth.includes('data-sym="A"') && ninth.includes('data-sym="G"') && ninth.includes('data-sym="2"'));
-  assert.ok(ninth.includes('אוקטבה למעלה'));
+  assert.ok(ninth.includes('(ה־') && ninth.includes('אוקטבה למעלה).'));
+  assert.ok(!ninth.includes(': ה־'));
   assert.ok(DQ.qTnKey('C', 2, '11', false).explain().includes('data-sym="4"'));
   assert.ok(DQ.qTnKey('C', 1, '13', false).explain().includes('data-sym="6"'));
   assert.ok(html.includes('בחרו ${nPick} צלילים, באיזו אוקטבה שתרצו, ולחצו «בדקו»'));
@@ -614,6 +622,24 @@ check('new drill copy, SVG accidentals, and en dash chains', () => {
   assert.ok(html.includes('<p class="sub">מרווחים, מודוסים, דרגות ותפקידים'));
   assert.ok('סאב־דומיננטה'.length > 10);
   assert.ok('מיקסולידי'.length <= 10);
+});
+
+check('II-V-I chains and degree-key pairs render full width', () => {
+  const plain = (label) => String(label).replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+  const chain = DQ.qFn251Chain('C', ['C', 'F', 'G'], false);
+  const fromV = DQ.qFn251Chain('Bb', KEYS[2], true);
+  const pairs = DQ.qDgMulti('A-7', ['C', 'F', 'G']);
+  assert.strictEqual(chain.wide, true);
+  assert.strictEqual(fromV.wide, true);
+  assert.strictEqual(pairs.wide, true);
+  const home = chain.choices.find((c) => c.value === 'D-7 G7 Cmaj7');
+  assert.ok(home, 'C major chain is offered');
+  assert.ok(plain(home.label).length <= 10, plain(home.label));
+  assert.ok(pairs.choices.some((c) => plain(c.label).length <= 10));
+  assert.ok(html.includes('q.wide || choicesWide'));
+  assert.ok(html.includes('bdi.chain { white-space: nowrap; }'));
+  assert.ok(chain.choices.every((c) => c.label.includes('class="chain"')));
+  assert.ok(html.includes('.choices.wide { grid-template-columns: 1fr; }'));
 });
 
 check('drill keyboard opens on the low C and the scroll ignores the answer', () => {

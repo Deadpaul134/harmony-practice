@@ -399,6 +399,7 @@ bdi.tok .acc-sharp {
 .choices.wide .choice b { white-space: nowrap; direction: rtl; }
 .choices.wide .choice b .tok,
 .choices.wide .choice b [dir="ltr"] { direction: ltr; }
+bdi.chain { white-space: nowrap; }
 
 /* Piano keeps .kb/.w/.b/.key. Two octaves plus the top C (15 white keys).
    Narrow screens scroll a window of keys at least 40px wide. */
@@ -1154,7 +1155,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   };
   /* A drawn arrow, not an en dash: the dash reads as the minor hyphen in D-7. */
   const GO = '<svg class="acc acc-go" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M1 5h12M9 1.5L13.5 5 9 8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const chainHTML = (syms) => `<bdi dir="ltr">${syms.map(symView).join(GO)}</bdi>`;
+  const chainHTML = (syms) => `<bdi class="chain" dir="ltr">${syms.map(symView).join(GO)}</bdi>`;
   // Chord symbols sit on their own LTR line. Hebrew stays in a separate block,
   // so a wrapped RTL line cannot reorder the symbol into the wrong clause.
   const F = (html) => `<div class="formula" dir="ltr">${html}</div>`;
@@ -1180,12 +1181,11 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   const fnChoice = (f) => ({ label: FN_MAIN[f], sub: FN_SUB[f], value: f });
   const SLOT_ROMAN = ['II-7', 'V7', 'Imaj7'];
   const slotAsk = (slot, home) => {
-    const rom = symView(SLOT_ROMAN[slot]);
-    if (home && slot === 0) return 'זה הבית. בנו את אקורד הטיול שלו (' + rom + ').';
-    if (home) return 'זה הבית. בנו את האקורד שמוביל אליו (' + rom + ').';
-    if (slot === 0) return 'בנו את אקורד הטיול (' + rom + ').';
-    if (slot === 1) return 'בנו את האקורד שמוביל הביתה (' + rom + ').';
-    return 'בנו את אקורד הבית (' + rom + ').';
+    if (home && slot === 0) return 'זה הבית. בנו את אקורד הטיול שלו.';
+    if (home) return 'זה הבית. בנו את האקורד שמוביל אליו.';
+    if (slot === 0) return 'בנו את אקורד הטיול.';
+    if (slot === 1) return 'בנו את האקורד שמוביל הביתה.';
+    return 'בנו את אקורד הבית.';
   };
   const CLASH_CHOICES = [
     { label: 'מתנגש (צליל מנע)', value: 'avoid' },
@@ -1282,6 +1282,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         return { label: chainHTML(p), value: p.join(' ') };
       })),
       correct: prog.join(' '),
+      wide: true,
       fact: { id: 'fn-251', ask: fromV ? 'chain-v' : 'chain', key, prog },
       explain: () => shown(prog.map(symView).join(GO)) + said(symView(prog[0]) + ' טיול, ' + symView(prog[1]) + ' דרך הביתה, ' + symView(prog[2]) + ' בית.'),
     };
@@ -1422,7 +1423,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     return {
       prompt, kind: 'key', correct: music().pcOf(hit.note),
       fact: { id: 'tn-what', ask: 'key', key, degree, sym: d.sym, num, note: hit.note },
-      explain: () => said(symView(hit.note) + ' הוא ה־' + symView(num) + ' של ' + symView(root) + ': ה־' + symView(TENSION_STEP[num] || num) + ', אוקטבה למעלה.'),
+      explain: () => said(symView(hit.note) + ' הוא ה־' + symView(num) + ' של ' + symView(root) + ' (ה־' + symView(TENSION_STEP[num] || num) + ', אוקטבה למעלה).'),
     };
   }
   function qTnAdd(key, degree, num) {
@@ -1497,6 +1498,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     return {
       prompt: `${F(symView(sym))}${T('סמנו את כל הצירופים הנכונים של דרגה וסולם.')}`,
       kind: 'multi', choices, correct: roles.map((r) => r.roman + '@' + r.key),
+      wide: true,
       fact: { id: 'dg-name', ask: 'multi', sym, roles },
       explain: () => roles.map((r) => said(symView(sym) + ' הוא ' + symView(r.roman) + ' בסולם ' + symView(r.key) + '.')).join(''),
     };
@@ -1971,10 +1973,15 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   const PLURAL_TOPIC = { degrees: 1, functions: 1, over: 1 };
   function pluralDrill() { return !!PLURAL_TOPIC[st.topic]; }
   function choiceText(label) {
-    return String(label).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const raw = String(label);
+    const marks = (raw.match(/<svg\b/g) || []).length;
+    return raw.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().length + marks;
   }
   function choicesWide(list) {
-    return list.some((c) => choiceText(c.label).length > 10);
+    return list.some((c) => choiceText(c.label) > 10);
+  }
+  function useWide(q) {
+    return !!(q.wide || choicesWide(q.choices));
   }
   function checkButton() {
     $('actions').innerHTML = `<button class="btn" id="check">${pluralDrill() ? 'בדקו' : 'בדוק'}</button>`;
@@ -1994,7 +2001,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
 
     if (q.kind === 'choice') {
       const box = document.createElement('div');
-      box.className = 'choices' + (choicesWide(q.choices) ? ' wide' : '');
+      box.className = 'choices' + (useWide(q) ? ' wide' : '');
       box.innerHTML = q.choices.map((c, i) => `<button class="choice" id="ch-${i}" data-i="${i}"><b>${c.label}</b>${c.sub ? `<span>${c.sub}</span>` : ''}</button>`).join('');
       $('answer').appendChild(box);
       box.querySelectorAll('.choice').forEach(b => b.onclick = () => {
@@ -2008,7 +2015,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     if (q.kind === 'multi') {
       const sel = new Set(), want = new Set(q.correct);
       const box = document.createElement('div');
-      box.className = 'choices' + (choicesWide(q.choices) ? ' wide' : '');
+      box.className = 'choices' + (useWide(q) ? ' wide' : '');
       box.innerHTML = choiceButtons(q.choices);
       $('answer').appendChild(box);
       box.querySelectorAll('.choice').forEach(b => b.onclick = () => {
