@@ -135,14 +135,16 @@ body.c-path #screen-home {
 
 /* First screen bone sheet. Scoped so the map .next card and .locked row stay as they are. */
 #kidsHome.home { display: flex; flex-direction: column; min-height: 100vh; }
-#kidsHome.home .count { margin-top: var(--s2); padding-inline: var(--s4); }
+#kidsHome.home .top { min-height: 56px; }
+#kidsHome.home .sec { margin-top: 0; }
+#kidsHome.home .count { margin-top: 0; padding-inline: var(--s4); }
 #kidsHome.home .donepath { margin-top: var(--s4); padding-inline: var(--s4); }
 #kidsHome.home > .saved { margin-inline: var(--s4); }
-#kidsHome.home .sheet { margin-top: var(--s4); flex: 1; padding: var(--s3) var(--s4) var(--s6); }
+#kidsHome.home .sheet { margin-top: var(--s2); flex: 1; padding: var(--s2) var(--s4) var(--s6); }
 #kidsHome.home .qlrow { display: flex; justify-content: flex-end; }
 #kidsHome.home .qlrow .qlink { color: var(--ink); font-size: var(--t1); font-weight: 700; }
-#kidsHome.home .wh { display: flex; align-items: center; gap: var(--s4); min-height: 52px; padding-inline: var(--s2); width: 100%; margin-top: var(--s5); }
-#kidsHome.home .sheet section:first-of-type .wh { margin-top: var(--s3); }
+#kidsHome.home .wh { display: flex; align-items: center; gap: var(--s4); min-height: 52px; padding-inline: var(--s2); width: 100%; margin-top: var(--s4); }
+#kidsHome.home .sheet section:first-of-type .wh { margin-top: var(--s2); }
 #kidsHome.home .wh .n { width: 32px; flex: none; font-family: inherit; font-weight: 900; font-size: var(--t3); color: var(--ink); text-align: center; }
 #kidsHome.home .wh .tx { flex: 1; font-weight: 900; font-size: var(--t3); min-width: 0; letter-spacing: -.02em; line-height: 1.15; }
 #kidsHome.home .wh .c { font-size: var(--t1); color: var(--muted); font-weight: 500; flex: none; }

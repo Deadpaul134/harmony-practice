@@ -1140,6 +1140,41 @@ check('restore link marks lessons 1..N done once, monotonic, capped, no XP', () 
   assert.strictEqual(K.restoreUpTo(re, LESSONS, 13).length, 0); // second run is a no-op
 });
 
+check('II-V-I titles keep the symbol run LTR and Hebrew outside it', () => {
+  const vm = require('vm');
+  const context = vm.createContext({
+    console,
+    setTimeout,
+    document: {
+      addEventListener() {},
+      getElementById() { return null; },
+      readyState: 'loading',
+      body: { classList: { contains() { return false; } } },
+    },
+    location: { hash: '', pathname: '/', search: '' },
+    history: { replaceState() {} },
+    localStorage: { getItem() { return null; } },
+  });
+  context.window = context;
+  context.window.HP = { kidsMusic: M, kidsLessons: { WORLDS, LESSONS }, kidsCore: K };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  const rich = context.HPKids._test.rich;
+  const l16 = rich(byId('L16').title);
+  assert.strictEqual(byId('L16').title, 'II-V-I: המשפט של הג׳אז');
+  assert.strictEqual(l16, '<bdi class="mt" dir="ltr">II-V-I:</bdi> המשפט של הג׳אז');
+  assert.ok(!/<b\b[^>]*\bdir="ltr"/.test(l16), 'dir=ltr is not on the whole title');
+  const l25 = rich(byId('L25').title);
+  assert.strictEqual(l25, '<bdi class="mt" dir="ltr">II-V-I</bdi> במינור');
+  assert.strictEqual(rich('מודוסים: שבעה צבעים'), 'מודוסים: שבעה צבעים');
+  assert.strictEqual(rich('תבלינים: טנשנים'), 'תבלינים: טנשנים');
+  const mq = rich('ב־II-V-I');
+  assert.ok(mq.startsWith('ב־'), mq);
+  assert.ok(mq.includes('<bdi class="mt" dir="ltr">II-V-I</bdi>'), mq);
+  const braced = rich('שמע {C}');
+  assert.ok(braced.startsWith('שמע '), braced);
+  assert.ok(braced.includes('<bdi class="mt" dir="ltr">'), braced);
+});
+
 check('home sheet lists every world; map next card CSS stays global', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'kids.css'), 'utf8');

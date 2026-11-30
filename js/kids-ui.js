@@ -29,7 +29,9 @@
     return String(s).split(/(\{[^}]*\}|\*[^*]+\*)/).map((part) => {
       if (/^\{[^}]*\}$/.test(part)) return tok(part.slice(1, -1));
       if (/^\*[^*]+\*$/.test(part)) return `<b class="term">${esc(part.slice(1, -1))}</b>`;
-      return esc(part);
+      /* Hyphenated symbols such as II-V-I, plus an ASCII colon that belongs to
+         them. A Hebrew colon and a maqaf stay outside the span. */
+      return esc(part).replace(/[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+:?/g, (m) => `<bdi class="mt" dir="ltr">${m}</bdi>`);
     }).join('');
   }
   const plain = (s) => String(s).replace(/[{}*]/g, '');
