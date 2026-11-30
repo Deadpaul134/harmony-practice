@@ -1410,7 +1410,10 @@ check('shell bar, history back, and the settings screen', () => {
   assert.ok(css.includes('button, input, select, textarea { font-family: inherit; }'), 'controls inherit the Hebrew face');
   const listeners = {};
   const stack = ['#home'];
+  const states = [null];
+  const forward = [];
   let hash = '#home';
+  let histState = null;
   const classes = new Set();
   const els = {};
   function make(id) {
@@ -1443,19 +1446,42 @@ check('shell bar, history back, and the settings screen', () => {
         if (next === hash) return;
         hash = next;
         stack.push(hash);
+        states.push(null);
+        histState = null;
+        forward.length = 0;
       },
     },
     history: {
-      get length() { return stack.length; },
+      get length() { return stack.length + forward.length; },
+      get state() { return histState; },
       back: function () {
         if (stack.length < 2) return;
-        stack.pop();
+        forward.push({ hash: stack.pop(), state: states.pop() });
         hash = stack[stack.length - 1];
+        histState = states[states.length - 1];
         (listeners.hashchange || []).forEach(function (fn) { fn(); });
       },
-      replaceState: function (_a, _b, url) {
+      forward: function () {
+        if (!forward.length) return;
+        const e = forward.pop();
+        stack.push(e.hash);
+        states.push(e.state);
+        hash = e.hash;
+        histState = e.state;
+        (listeners.hashchange || []).forEach(function (fn) { fn(); });
+      },
+      pushState: function (state, _t, url) {
+        forward.length = 0;
+        hash = '#' + String(url).split('#').pop();
+        stack.push(hash);
+        states.push(state);
+        histState = state;
+      },
+      replaceState: function (state, _b, url) {
         hash = '#' + String(url).split('#').pop();
         stack[stack.length - 1] = hash;
+        states[states.length - 1] = state;
+        histState = state;
       },
     },
   });
@@ -1621,20 +1647,33 @@ check('shell bar, history back, and the settings screen', () => {
   const l14 = LESSONS.findIndex(function (l) { return l.id === 'L14'; });
   context.HPKids.open(l14, { idx: l14, phase: 'try', i: 1, firstOk: 0, quizPts: 0 });
   assert.ok(shown('lesson'), 'opening from home shows the lesson before hashchange');
+  assert.strictEqual(context.history.state && context.history.state.hp, 1, 'the lesson entry carries the app marker');
+  assert.strictEqual(context.history.state.screen, 'lesson');
   assert.ok(classes.has('shell-off'), 'the open lesson hides the bar');
   const stage = els.kStage;
   const keys = stage.querySelectorAll('.wk');
   assert.ok(keys.length >= 15, 'two octaves are built');
   const keyW = parseFloat(String(keys[0].style.flex).replace(/[^0-9.]/g, ''));
   assert.ok(keyW >= 40, 'key width at 390 is ' + keyW);
+  const prev = stack[stack.length - 2];
+  context.history.back();
+  assert.strictEqual(hash, prev, 'Back leaves the open lesson for the previous app screen');
+  assert.ok(!shown('lesson'), 'Back closes the lesson');
+  context.history.forward();
+  assert.strictEqual(hash, prev, 'Forward after Back returns to the previous app screen');
+  assert.ok(!shown('lesson'), 'Forward does not show the closed lesson');
+  const older = stack[stack.length - 2];
+  context.history.back();
+  assert.strictEqual(hash, older, 'the next Back is not spent on a duplicate home');
+  assert.notStrictEqual(older, prev);
+  context.history.forward();
+  context.HPKids.open(l14, { idx: l14, phase: 'try', i: 1, firstOk: 0, quizPts: 0 });
   els['screen-lesson'].querySelector('.k-close').onclick();
   assert.deepStrictEqual(stack, homeStack, '× pops the lesson instead of writing a second #home');
   assert.strictEqual(hash, '#home');
   assert.ok(shown('home') && !shown('lesson'), '× does not leave the lesson open');
   assert.ok(!(stack.length >= 2 && stack[stack.length - 1] === '#home' && stack[stack.length - 2] === '#home'), 'one back is not spent on a duplicate home');
-  stack.push('#lesson');
-  hash = '#lesson';
-  (listeners.hashchange || []).forEach(function (fn) { fn(); });
+  context.history.forward();
   assert.strictEqual(hash, '#home', 'forward into the closed lesson returns home');
   assert.deepStrictEqual(stack, homeStack, 'forward does not write a second home');
   assert.ok(shown('home') && !shown('lesson'), 'the closed lesson is not shown');
@@ -1726,6 +1765,7 @@ check('opening #lesson directly lands on home and does not leave the app', () =>
   const stack = ['about:blank', '#lesson'];
   let hash = '#lesson';
   let backed = 0;
+  let histState = null;
   const classes = new Set();
   const els = {};
   const lessonShown = [];
@@ -1763,14 +1803,17 @@ check('opening #lesson directly lands on home and does not leave the app', () =>
     },
     history: {
       get length() { return stack.length; },
+      get state() { return histState; },
       back: function () {
         backed += 1;
         if (stack.length < 2) return;
         stack.pop();
         hash = stack[stack.length - 1];
+        histState = null;
         (listeners.hashchange || []).forEach(function (fn) { fn(); });
       },
-      replaceState: function (_a, _b, url) {
+      replaceState: function (state, _b, url) {
+        histState = state;
         hash = '#' + String(url).split('#').pop();
         stack[stack.length - 1] = hash;
       },
@@ -1804,9 +1847,135 @@ check('opening #lesson directly lands on home and does not leave the app', () =>
   assert.strictEqual(backed, 0, 'direct #lesson must not call history.back');
   assert.strictEqual(hash, '#home');
   assert.deepStrictEqual(stack, ['about:blank', '#home']);
+  assert.strictEqual(context.history.state && context.history.state.hp, 1);
+  assert.strictEqual(context.history.state.screen, 'home');
   assert.strictEqual(lessonShown.length, 0, 'the lesson screen is never shown');
   assert.strictEqual(els['screen-home'].hidden, false);
   assert.strictEqual(els['screen-lesson'].hidden, true);
+});
+
+check('reload and Back/Forward keep a stale lesson inside the app', () => {
+  const vm = require('vm');
+  function boot(entries, at) {
+    const listeners = {};
+    const session = entries.map(function (e) { return { hash: e.hash, state: e.state || null }; });
+    let index = at;
+    let hash = session[index].hash;
+    const classes = new Set();
+    const els = {};
+    const lessonShown = [];
+    const shownIds = [];
+    function make(id) {
+      const el = {
+        id: id, _hidden: true, innerHTML: '', textContent: '', style: {}, dataset: {}, onclick: null,
+        classList: { toggle: function () {}, add: function () {}, remove: function () {}, contains: function () { return false; } },
+        setAttribute: function () {}, removeAttribute: function () {},
+        querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+        insertBefore: function () {}, appendChild: function () {}, remove: function () {},
+      };
+      Object.defineProperty(el, 'hidden', {
+        get: function () { return el._hidden; },
+        set: function (v) {
+          el._hidden = v;
+          if (id === 'screen-lesson' && v === false) lessonShown.push(true);
+          if (v === false && String(id).indexOf('screen-') === 0) shownIds.push(id);
+        },
+      });
+      return el;
+    }
+    const context = vm.createContext({
+      console: console,
+      setTimeout: function () { return 0; },
+      clearTimeout: function () {},
+      scrollTo: function () {},
+      location: {
+        pathname: '/index.html', search: '',
+        get hash() { return hash; },
+        set hash(v) {
+          const next = String(v).charAt(0) === '#' ? String(v) : '#' + v;
+          if (next === hash) return;
+          session.splice(index + 1);
+          hash = next;
+          session.push({ hash: hash, state: null });
+          index = session.length - 1;
+        },
+      },
+      history: {
+        get length() { return session.length; },
+        get state() { return session[index].state; },
+        back: function () {
+          if (index < 1) return;
+          index -= 1;
+          hash = session[index].hash;
+          (listeners.hashchange || []).forEach(function (fn) { fn(); });
+        },
+        forward: function () {
+          if (index >= session.length - 1) return;
+          index += 1;
+          hash = session[index].hash;
+          (listeners.hashchange || []).forEach(function (fn) { fn(); });
+        },
+        pushState: function (state, _t, url) {
+          session.splice(index + 1);
+          hash = '#' + String(url).split('#').pop();
+          session.push({ hash: hash, state: state });
+          index = session.length - 1;
+        },
+        replaceState: function (state, _b, url) {
+          hash = '#' + String(url).split('#').pop();
+          session[index] = { hash: hash, state: state };
+        },
+      },
+      localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+    });
+    context.window = context;
+    context.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
+    context.document = {
+      readyState: 'loading',
+      addEventListener: function () {},
+      createElement: function () { return make('el'); },
+      getElementById: function (id) { if (!els[id]) els[id] = make(id); return els[id]; },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      body: {
+        classList: {
+          toggle: function (c, on) { if (on) classes.add(c); else classes.delete(c); },
+          add: function (c) { classes.add(c); },
+          remove: function (c) { classes.delete(c); },
+          contains: function (c) { return classes.has(c); },
+        },
+        appendChild: function () {},
+      },
+    };
+    context.HP = { kidsMusic: M, kidsLessons: { WORLDS: WORLDS, LESSONS: LESSONS }, kidsCore: K };
+    context.__hp = { st: { stats: {}, points: 0, streak: { best: 0 }, days: {}, log: [], mute: false }, persist: function () {} };
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'game-ui.js'), 'utf8'), context, { filename: 'game-ui.js' });
+    return { context: context, els: els, lessonShown: lessonShown, shownIds: shownIds, hash: function () { return hash; }, session: session };
+  }
+  const mark = { home: { hp: 1, screen: 'home' }, drills: { hp: 1, screen: 'drills' }, lesson: { hp: 1, screen: 'lesson' } };
+  const reloaded = boot([
+    { hash: '#home', state: mark.home },
+    { hash: '#drills', state: mark.drills },
+    { hash: '#lesson', state: mark.lesson },
+  ], 2);
+  reloaded.context.HPGame.init();
+  assert.strictEqual(reloaded.hash(), '#drills', 'reload inside a lesson steps back to the previous app screen');
+  assert.strictEqual(reloaded.lessonShown.length, 0, 'reload does not show the lesson');
+  assert.strictEqual(reloaded.els['screen-drills'].hidden, false);
+  assert.deepStrictEqual(reloaded.shownIds, ['screen-drills'], 'one paint');
+  reloaded.context.history.back();
+  assert.strictEqual(reloaded.hash(), '#home', 'the next Back is not spent on a duplicate home');
+
+  const restored = boot([{ hash: '#restore-kids=8', state: null }], 0);
+  restored.context.HPGame.init();
+  assert.strictEqual(restored.hash(), '#restore-kids=8', 'init leaves the restore link alone');
+  assert.strictEqual(restored.context.HPKids.applyRestore('#restore-kids=8'), true);
+  assert.strictEqual(restored.hash(), '#home');
+  assert.strictEqual(restored.context.history.state && restored.context.history.state.hp, 1);
+  assert.strictEqual(restored.context.history.state.screen, 'home');
+  assert.strictEqual(restored.lessonShown.length, 0);
+  assert.strictEqual(restored.els['screen-home'].hidden, false);
 });
 
 console.log(`\n${passed} kids checks passed`);

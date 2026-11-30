@@ -1088,7 +1088,7 @@
     const deltas = K.restoreUpTo(st(), LESSONS, n);
     queue(deltas);
     try { const r = JSON.parse(localStorage.getItem(K.RESUME_KEY)); if (r && LESSONS.findIndex((l) => l.id === r.id) < n) localStorage.removeItem(K.RESUME_KEY); } catch (e) {}
-    try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) { location.hash = '#home'; }
+    try { history.replaceState({ hp: 1, screen: 'home' }, '', location.pathname + location.search + '#home'); } catch (e) { location.hash = '#home'; }
     if (window.HPGame && HPGame.route) HPGame.route('home'); else KU.renderHome();
     KU.refresh();
     toast('ההתקדמות שוחזרה: שיעורים 1 עד ' + n + ' מסומנים כגמורים');

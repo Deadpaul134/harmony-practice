@@ -37,23 +37,37 @@
     document.body.classList.toggle('shell-off', !G.shellOpen(routeName, mark));
   };
   let lessonFrom = null;
-  /* True only after × popped a lesson that had been opened on the path.
-     Forward then lands on that entry again. The entry under it is our own home,
-     so stepping back stays in the app and does not write a second #home. */
-  let lessonPopped = false;
+  /* Every entry this app pushes carries this marker. It survives reload and
+     Back/Forward, unlike a variable cleared when the page loads again. */
+  function histMark(screen) { return { hp: 1, screen: screen }; }
+  G.histMark = histMark;
   function lessonOpen() {
     return !!(kids() && kids().lessonLive && kids().lessonLive());
   }
+  function writeHist(name, replace) {
+    const next = '#' + name;
+    const state = histMark(name);
+    const same = (location.hash || '') === next;
+    try {
+      if (replace) history.replaceState(state, '', next);
+      else if (!same) history.pushState(state, '', next);
+      else if (!(history.state && history.state.hp)) history.replaceState(state, '', next);
+    } catch (e) {
+      if (!same) location.hash = next;
+    }
+  }
   function paint(name) {
-    /* #lesson with nothing open: a bookmark, a shared link, a restored tab, or Forward
-       after ×. Never history.back() on a direct open — the entry under it may be another
-       site. Replace this entry with #home and paint home once, without showing the lesson. */
+    /* #lesson with nothing open. An entry we pushed has history.state.hp, so the one
+       before it is inside the app: step back without painting. A bookmark, a shared
+       link, or a fresh tab has no marker: replace this entry with #home. Never step
+       back out of the app, and never leave #home written twice. */
     if (name === 'lesson' && !lessonOpen()) {
-      if (lessonPopped && history.length > 1) {
+      const owned = history.state && history.state.hp;
+      if (owned && history.length > 1) {
+        /* back() navigates after this function returns. Do not also replace the entry. */
         history.back();
         return;
       }
-      lessonPopped = false;
       G.route('home', { replace: true });
       return;
     }
@@ -102,17 +116,7 @@
   G.route = function (name, opt) {
     opt = opt || {};
     if (!ROUTES.includes(name)) name = 'home';
-    if (!opt.fromHash && !opt.replace) lessonPopped = false;
-    if (!opt.fromHash) {
-      const next = '#' + name;
-      if ((location.hash || '') !== next) {
-        if (opt.replace) {
-          try { history.replaceState(null, '', next); } catch (e) {}
-        } else {
-          location.hash = next;
-        }
-      }
-    }
+    if (!opt.fromHash) writeHist(name, !!opt.replace);
     paint(name);
   };
   /* × from a lesson opened on the path: pop back to the home entry already there.
@@ -120,10 +124,8 @@
   G.exitLessonHome = function () {
     const from = lessonFrom;
     lessonFrom = null;
-    if (from === 'home' && history.length > 1) {
-      lessonPopped = true;
-      history.back();
-    } else G.route('home', { replace: true });
+    if (from === 'home' && history.length > 1) history.back();
+    else G.route('home', { replace: true });
   };
 
   function hudHTML() {
@@ -363,7 +365,7 @@
     };
     window.addEventListener('hashchange', onHash);
     if (!location.hash) {
-      try { history.replaceState(null, '', '#home'); } catch (e) {}
+      try { history.replaceState(histMark('home'), '', '#home'); } catch (e) {}
     }
     onHash();
   };
