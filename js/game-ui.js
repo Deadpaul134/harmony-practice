@@ -4,7 +4,7 @@
   const G = (window.HPGame = {});
   const TOPIC_HE = { intervals: 'מרווחים', modes: 'מודוסים', chroma: 'דרגות כרומטיות' };
   const LOG_HE = Object.assign({ kids: 'שיעור ג׳אז' }, TOPIC_HE);
-  const ROUTES = ['home', 'drills', 'practice', 'progress', 'summary', 'lesson'];
+  const ROUTES = ['home', 'drills', 'practice', 'progress', 'summary', 'lesson', 'settings'];
   function kids() { return window.HPKids; }
   const TOPIC_DESC = {
     intervals: 'ספירה, שמות ובנייה לפי הספר',
@@ -22,19 +22,40 @@
   let routeName = 'home';
   let lastLevel = 1;
 
-  G.route = function (name) {
+  function parseRoute(hash) {
+    const h = String(hash || '').replace(/^#/, '').split('?')[0];
+    if (/^restore-kids=\d{1,3}$/.test(h)) return null;
+    return ROUTES.includes(h) ? h : 'home';
+  }
+  /* The bottom bar is on the shell screens. The lesson, the practice quiz, and mark mode take the full screen. */
+  G.shellOpen = function (name, mark) {
+    if (mark || name === 'lesson' || name === 'practice') return false;
+    return true;
+  };
+  G.syncShell = function () {
+    const mark = document.body.classList.contains('is-mark');
+    document.body.classList.toggle('shell-off', !G.shellOpen(routeName, mark));
+  };
+  function paint(name) {
     routeName = name;
     G.clearCelebrations();
     ROUTES.forEach(function (id) {
       const el = $('screen-' + id);
       if (el) el.hidden = id !== name;
     });
-    const drillish = name === 'drills' || name === 'practice' || name === 'summary';
+    const active = name === 'home' || name === 'drills' || name === 'progress' ? name : '';
     document.querySelectorAll('.nav-i').forEach(function (b) {
-      const on = b.dataset.route === name || (drillish && b.dataset.route === 'drills');
+      const on = !!active && b.dataset.route === active;
       b.classList.toggle('on', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    const back = $('shellBack');
+    if (back) back.hidden = name !== 'settings';
+    document.body.classList.toggle('c-path', name === 'home');
+    document.body.classList.toggle('c-prac', name === 'drills' || name === 'progress' || name === 'settings' || name === 'summary');
+    document.body.classList.toggle('in-lesson', name === 'lesson');
+    document.body.classList.toggle('in-quiz', name === 'practice');
+    if (name !== 'home') document.body.classList.remove('is-mark');
     if (name === 'practice') {
       if (hp() && hp().renderAll) hp().renderAll();
       G.refreshHud();
@@ -42,8 +63,30 @@
     if (name === 'drills') G.renderDrills();
     if (name === 'progress') G.renderProgress();
     if (kids() && kids().onRoute) kids().onRoute(name);
+    G.syncShell();
     if (name !== 'lesson') window.scrollTo(0, 0);
-    try { history.replaceState(null, '', '#' + (name === 'summary' ? 'practice' : name === 'lesson' ? 'home' : name)); } catch (e) {}
+  }
+  function onHash() {
+    const name = parseRoute(location.hash);
+    if (!name) return;
+    G.route(name, { fromHash: true });
+  }
+  /* Each screen change sets the hash, which pushes a history entry. Back fires hashchange and does not push again. */
+  G.route = function (name, opt) {
+    opt = opt || {};
+    if (!ROUTES.includes(name)) name = 'home';
+    if (!opt.fromHash) {
+      const next = '#' + name;
+      if ((location.hash || '') !== next) {
+        if (opt.replace) {
+          try { history.replaceState(null, '', next); } catch (e) {}
+        } else {
+          location.hash = next;
+          return;
+        }
+      }
+    }
+    paint(name);
   };
 
   function hudHTML() {
@@ -272,25 +315,20 @@
     if (sumAgain) sumAgain.onclick = function () { st().session = null; save(); G.route('practice'); };
     const sumHome = $('sumHome');
     if (sumHome) sumHome.onclick = function () { G.route('drills'); };
-    const gear = $('pracGear');
-    if (gear) gear.onclick = function () {
-      if (window.HPKids && HPKids.openSettings) HPKids.openSettings();
-    };
-    document.querySelectorAll('#screen-drills [data-section]').forEach(function (b) {
-      b.onclick = function () {
-        if (b.dataset.section === 'home') G.route('home');
-      };
-    });
     const quizBack = $('quizBack');
     if (quizBack) quizBack.onclick = function () { G.route('drills'); };
-    const progBack = $('progBack');
-    if (progBack) progBack.onclick = function () { G.route('home'); };
     const sumProg = $('sumProg');
     if (sumProg) sumProg.onclick = function () { G.route('progress'); };
-
-    const hash = (location.hash || '#home').replace(/^#/, '') || 'home';
-    const initial = ['home', 'drills', 'practice', 'progress'].includes(hash) ? hash : 'home';
-    G.route(initial);
+    const shellBack = $('shellBack');
+    if (shellBack) shellBack.onclick = function () {
+      if (history.length > 1) history.back();
+      else G.route('home');
+    };
+    window.addEventListener('hashchange', onHash);
+    if (!location.hash) {
+      try { history.replaceState(null, '', '#home'); } catch (e) {}
+    }
+    onHash();
   };
 
   if (document.readyState === 'loading') {

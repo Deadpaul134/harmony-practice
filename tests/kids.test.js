@@ -1386,4 +1386,135 @@ check('home sheet lists every world; map next card CSS stays global', () => {
   assert.ok(css.includes('#kidsHome.home .list .ln.locked .n'));
 });
 
+check('shell bar, history back, and the settings screen', () => {
+  const vm = require('vm');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'kids.css'), 'utf8');
+  assert.ok(html.includes('id="shellNav"'), 'bottom bar exists');
+  assert.ok(html.includes('>לימוד והסברה</span>'), 'learning label');
+  assert.ok(html.includes('>תרגול</span>'), 'practice label');
+  assert.ok(html.includes('>התקדמות</span>'), 'progress label');
+  assert.ok(html.includes('href="#settings"'), 'gear opens the settings hash');
+  assert.ok(css.includes('height: 66px'), 'bar is 66px');
+  assert.ok(css.includes('body.shell-off .shell-nav'), 'bar can leave the screen');
+  assert.ok(css.includes('button, input, select, textarea { font-family: inherit; }'), 'controls inherit the Hebrew face');
+  const listeners = {};
+  const stack = ['#home'];
+  let hash = '#home';
+  const classes = new Set();
+  const els = {};
+  function make(id) {
+    return {
+      id: id, hidden: true, innerHTML: '', textContent: '', style: {}, dataset: {}, onclick: null,
+      classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+      setAttribute() {}, removeAttribute() {},
+      querySelector() { return null; }, querySelectorAll() { return []; },
+      insertBefore() {}, appendChild() {},
+    };
+  }
+  const nav = ['home', 'drills', 'progress'].map(function (route) {
+    const el = make('nav-' + route);
+    el.dataset.route = route;
+    el._on = false;
+    el.classList.toggle = function (c, v) { if (c === 'on') el._on = !!v; };
+    el.setAttribute = function (k, v) { el[k] = v; };
+    el.removeAttribute = function (k) { delete el[k]; };
+    return el;
+  });
+  const context = vm.createContext({
+    console: console,
+    setTimeout: function () { return 0; },
+    clearTimeout: function () {},
+    location: {
+      pathname: '/', search: '',
+      get hash() { return hash; },
+      set hash(v) {
+        const next = String(v).charAt(0) === '#' ? String(v) : '#' + v;
+        if (next === hash) return;
+        hash = next;
+        stack.push(hash);
+        (listeners.hashchange || []).forEach(function (fn) { fn(); });
+      },
+    },
+    history: {
+      get length() { return stack.length; },
+      back: function () {
+        if (stack.length < 2) return;
+        stack.pop();
+        hash = stack[stack.length - 1];
+        (listeners.hashchange || []).forEach(function (fn) { fn(); });
+      },
+      replaceState: function (_a, _b, url) {
+        hash = '#' + String(url).split('#').pop();
+        stack[stack.length - 1] = hash;
+      },
+    },
+  });
+  context.window = context;
+  context.scrollTo = function () {};
+  context.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
+  context.document = {
+    readyState: 'loading',
+    addEventListener: function () {},
+    createElement: function () { return make('el'); },
+    getElementById: function (id) { if (!els[id]) els[id] = make(id); return els[id]; },
+    querySelector: function () { return null; },
+    querySelectorAll: function (sel) {
+      if (sel === '.nav-i') return nav;
+      return [];
+    },
+    body: {
+      dataset: {},
+      classList: {
+        toggle: function (c, on) { if (on) classes.add(c); else classes.delete(c); },
+        add: function (c) { classes.add(c); },
+        remove: function (c) { classes.delete(c); },
+        contains: function (c) { return classes.has(c); },
+      },
+    },
+  };
+  context.HP = {
+    kidsMusic: M,
+    kidsLessons: { WORLDS: WORLDS, LESSONS: LESSONS },
+    kidsCore: K,
+    core: {
+      dailyProgress: function () { return { done: false, goal: 25, answered: 0, correct: 0, points: 0 }; },
+      effectiveStreak: function () { return 0; },
+      xpLevel: function () { return { level: 1 }; },
+      topicAccuracy: function () { return { pct: null, t: 0, r: 0 }; },
+      today: function () { return '2026-11-30'; },
+    },
+  };
+  context.__hp = { st: { days: {}, streak: { best: 0 }, points: 0, stats: {}, log: [], mute: false, session: null }, persist: function () {}, EX: {} };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'game-ui.js'), 'utf8'), context, { filename: 'game-ui.js' });
+  context.HPGame.init();
+  function shown(id) { return els['screen-' + id] && els['screen-' + id].hidden === false; }
+  assert.ok(shown('home'), 'home is showing');
+  assert.ok(!classes.has('shell-off'), 'bar on home');
+  assert.ok(nav[0]._on && !nav[1]._on && !nav[2]._on, 'learning item is active');
+  context.HPGame.route('drills');
+  assert.ok(shown('drills') && !shown('home'), 'practice screen');
+  assert.ok(!classes.has('shell-off'), 'bar on practice');
+  assert.ok(nav[1]._on, 'practice item is active');
+  context.history.back();
+  assert.ok(shown('home') && !shown('drills'), 'back returns to home');
+  assert.strictEqual(hash, '#home');
+  context.HPGame.route('progress');
+  assert.ok(shown('progress') && !classes.has('shell-off'), 'bar on progress');
+  context.HPGame.route('settings');
+  assert.ok(shown('settings') && !shown('progress'), 'gear route opens settings');
+  assert.ok(!nav[0]._on && !nav[1]._on && !nav[2]._on, 'settings leaves every item quiet');
+  assert.strictEqual(els.shellBack.hidden, false, 'settings has a back arrow');
+  assert.ok(!classes.has('shell-off'), 'bar on settings');
+  context.HPGame.route('lesson');
+  assert.ok(classes.has('shell-off'), 'bar leaves during a lesson');
+  assert.strictEqual(context.HPGame.shellOpen('practice', false), false, 'the practice quiz has no bar');
+  context.HPGame.route('home');
+  context.HPKids._test.setMark(true);
+  assert.ok(classes.has('is-mark') && classes.has('shell-off'), 'bar leaves in mark mode');
+  context.HPKids._test.setMark(false);
+  assert.ok(!classes.has('shell-off'), 'bar returns when mark mode ends');
+});
+
 console.log(`\n${passed} kids checks passed`);

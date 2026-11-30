@@ -400,14 +400,6 @@
       <p class="note">${note}</p></div>`;
   }
 
-  function sectionNav(active) {
-    const item = (id, label) => {
-      const on = active === id;
-      return `<button type="button" class="${on ? 'on' : ''}" data-section="${id}"${on ? ' aria-current="page"' : ''}>${label}</button>`;
-    };
-    return `<nav class="sec" aria-label="סקשנים">${item('home', 'לימוד והסברה')}${item('drills', 'תרגול')}</nav>`;
-  }
-
   /* Home sheet row. Not the map card: «הבא בתור» is a .tag, and a locked row stays a .ln. */
   function homeRow(l, next) {
     const idx = idxOf(l.id);
@@ -460,14 +452,14 @@
     }
     const finished = next || side ? '' : '<p class="lbl donepath" style="font-size:var(--t2)">סיימתם את המסלול.</p>';
     const saved = view.saved ? `<p class="saved" role="status">${esc(view.saved)}</p>` : '';
-    return `<header class="top"><span class="k" style="font-size:var(--t3)">הרמונה</span><button type="button" class="ib" data-settings aria-label="הגדרות">${SVG.gear}</button></header>
-      ${sectionNav('home')}
-      <p class="lbl count">${tot.done} מתוך ${tot.count} שיעורים הושלמו${knownBit}</p>
+    return `<p class="lbl count">${tot.done} מתוך ${tot.count} שיעורים הושלמו${knownBit}</p>
       ${finished}
       ${saved}
       <div class="sheet">
-        <div class="qlrow"><button type="button" class="qlink" data-mark>לסמן מה שאני יודע</button></div>
-        ${homeSections(next, false)}
+        <div class="sheet-in">
+          <div class="qlrow"><button type="button" class="qlink" data-mark>לסמן מה שאני יודע</button></div>
+          ${homeSections(next, false)}
+        </div>
       </div>`;
   }
 
@@ -553,14 +545,11 @@
     document.body.classList.toggle('c-map', view.name === 'map');
     host.className = view.name === 'map' ? 'map' : 'home';
     host.innerHTML = view.name === 'map' ? renderMap(view.world) : renderPath();
+    document.body.classList.toggle('is-mark', !!view.mark);
+    if (window.HPGame && HPGame.syncShell) HPGame.syncShell();
     bindHome(host);
   };
   function bindHome(host) {
-    const set = host.querySelector('[data-settings]');
-    if (set) set.onclick = () => KU.openSettings();
-    host.querySelectorAll('[data-section="drills"]').forEach((b) => {
-      b.onclick = () => { if (window.HPGame) HPGame.route('drills'); };
-    });
     const back = host.querySelector('[data-back]');
     if (back) back.onclick = () => { view = { name: 'path', world: null, mark: false, pick: null, confirm: null, saved: '' }; KU.renderHome(); };
     host.querySelectorAll('[data-world]').forEach((b) => {
@@ -657,16 +646,17 @@
     renderLesson();
   };
   function showLessonScreen() {
-    ['home', 'drills', 'practice', 'progress', 'summary', 'lesson'].forEach((id) => { const el = $('screen-' + id); if (el) el.hidden = id !== 'lesson'; });
+    ['home', 'drills', 'practice', 'progress', 'summary', 'lesson', 'settings'].forEach((id) => { const el = $('screen-' + id); if (el) el.hidden = id !== 'lesson'; });
   }
   KU.onRoute = function (name) {
-    document.body.classList.toggle('in-lesson', name === 'lesson');
-    document.body.classList.toggle('c-path', name === 'home');
-    document.body.classList.toggle('c-prac', name === 'drills');
     if (name !== 'home') document.body.classList.remove('c-map');
-    const box = $('kidsSettings'); if (box) box.hidden = true;
-    if (name !== 'lesson') { stopSound(); if (name === 'home') KU.renderHome(); }
-    if (name === 'lesson' && !L) { setTimeout(() => HPGame.route('home'), 0); }
+    if (name !== 'lesson') {
+      stopSound();
+      L = null;
+      if (name === 'home') KU.renderHome();
+    }
+    if (name === 'settings') syncMute();
+    if (name === 'lesson' && !L) { setTimeout(() => HPGame.route('home', { replace: true }), 0); }
   };
   function exitLesson() {
     stopSound();
@@ -677,7 +667,7 @@
     view.mark = false;
     view.pick = null;
     view.confirm = null;
-    if (window.HPGame) HPGame.route('home');
+    if (window.HPGame) HPGame.route('home', { replace: true });
   }
 
   function stepsBar() {
@@ -1050,9 +1040,8 @@
   });
 
   KU.openSettings = function () {
-    const box = $('kidsSettings');
-    if (box) box.hidden = false;
-    syncMute();
+    if (window.HPGame && HPGame.route) HPGame.route('settings');
+    else syncMute();
   };
   function syncMute() {
     const b = $('setMute');
@@ -1068,8 +1057,6 @@
     save();
     syncMute();
   };
-  const setClose = $('setClose');
-  if (setClose) setClose.onclick = () => { $('kidsSettings').hidden = true; };
   const openProg = $('openProgress');
   if (openProg) openProg.onclick = () => { if (window.HPGame) HPGame.route('progress'); };
 
@@ -1091,5 +1078,12 @@
     if (document.readyState === 'complete') run(); else window.addEventListener('load', run, { once: true });
   }
 
-  KU._test = { rich, prettyTok, sayParts, tryFoot, afterTry, tryWindow };
+  KU._test = {
+    rich, prettyTok, sayParts, tryFoot, afterTry, tryWindow,
+    setMark(on) {
+      view.mark = !!on;
+      document.body.classList.toggle('is-mark', view.mark);
+      if (window.HPGame && HPGame.syncShell) HPGame.syncShell();
+    },
+  };
 })();

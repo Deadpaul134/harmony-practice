@@ -812,6 +812,13 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
 
 
 <div class="app-shell" dir="rtl">
+<header class="shell-top" id="shellTop">
+  <div class="shell-id">
+    <button type="button" class="ib" id="shellBack" hidden aria-label="חזרה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <span class="k">הרמונה</span>
+  </div>
+  <a class="ib" id="shellGear" href="#settings" aria-label="הגדרות"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.4a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8Z"/><path d="m19.5 13.2.1-2.4-2.1-.6a6.8 6.8 0 0 0-.5-1.2l1.2-1.9-1.7-1.7-1.9 1.2a6.8 6.8 0 0 0-1.2-.5l-.6-2.1h-2.4l-.6 2.1a6.8 6.8 0 0 0-1.2.5L6.7 3.8 5 5.5l1.2 1.9a6.8 6.8 0 0 0-.5 1.2l-2.1.6v2.4l2.1.6c.1.4.3.8.5 1.2L5 16.3l1.7 1.7 1.9-1.2c.4.2.8.4 1.2.5l.6 2.1h2.4l.6-2.1c.4-.1.8-.3 1.2-.5l1.9 1.2 1.7-1.7-1.2-1.9c.2-.4.4-.8.5-1.2z"/></svg></a>
+</header>
 <section class="screen kids" id="screen-home" data-screen="home">
   <div id="kidsHome"></div>
 </section>
@@ -822,8 +829,6 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
 </section>
 
 <section class="screen" id="screen-drills" data-screen="drills" hidden>
-  <header class="top"><span class="k" style="font-size:var(--t3)">הרמונה</span><button type="button" class="ib" id="pracGear" aria-label="הגדרות"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.4a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8Z"/><path d="m19.5 13.2.1-2.4-2.1-.6a6.8 6.8 0 0 0-.5-1.2l1.2-1.9-1.7-1.7-1.9 1.2a6.8 6.8 0 0 0-1.2-.5l-.6-2.1h-2.4l-.6 2.1a6.8 6.8 0 0 0-1.2.5L6.7 3.8 5 5.5l1.2 1.9a6.8 6.8 0 0 0-.5 1.2l-2.1.6v2.4l2.1.6c.1.4.3.8.5 1.2L5 16.3l1.7 1.7 1.9-1.2c.4.2.8.4 1.2.5l.6 2.1h2.4l.6-2.1c.4-.1.8-.3 1.2-.5l1.9 1.2 1.7-1.7-1.2-1.9c.2-.4.4-.8.5-1.2z"/></svg></button></header>
-  <nav class="sec" aria-label="סקשנים"><button type="button" data-section="home">לימוד והסברה</button><button type="button" class="on" data-section="drills" aria-current="page">תרגול</button></nav>
   <main class="lb">
     <div class="task">
       <h1 id="homeTitle">תרגילים למתקדמים</h1>
@@ -908,7 +913,6 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
 <section class="screen wrap" id="screen-progress" data-screen="progress" hidden>
   <div class="scr-h" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
     <div style="display:flex;align-items:center;gap:8px">
-      <button type="button" class="ib" id="progBack" aria-label="חזרה למסלול"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       <h1 style="margin:0;font-size:28px">התקדמות</h1>
     </div>
     <div class="header-actions">
@@ -944,8 +948,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   </div>
 </section>
 
-<div id="kidsSettings" hidden>
-  <header class="top"><p class="k" style="font-size:22px">הגדרות</p><button type="button" class="ib" id="setClose" aria-label="סגירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></header>
+<section class="screen" id="screen-settings" data-screen="settings" hidden>
   <h1>הרמונה</h1>
   <div class="set-row"><span>צלילי משוב</span><button type="button" class="chip" id="setMute" aria-pressed="false">הצלילים דולקים</button></div>
   <button type="button" class="ghost" id="openProgress">התקדמות</button>
@@ -957,7 +960,14 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   </div>
   <p style="margin-top:24px"><a href="privacy.html">מדיניות פרטיות</a></p>
   <p class="home-credits hint">קרדיטים: צלילי פסנתר <span dir="ltr">Salamander Grand Piano V3</span> מאת <span dir="ltr">Alexander Holm</span>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener" dir="ltr">CC BY 3.0</a>.</p>
-</div>
+</section>
+<nav class="shell-nav" id="shellNav" aria-label="ניווט">
+  <div class="nav">
+    <a class="nav-i" href="#home" data-route="home"><span>לימוד והסברה</span></a>
+    <a class="nav-i" href="#drills" data-route="drills"><span>תרגול</span></a>
+    <a class="nav-i" href="#progress" data-route="progress"><span>התקדמות</span></a>
+  </div>
+</nav>
 </div>
 
 
