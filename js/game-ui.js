@@ -38,6 +38,13 @@
   };
   let lessonFrom = null;
   function paint(name) {
+    /* A lesson entry left behind by × (browser Forward, or a reload) has no open lesson.
+       Step back without showing it, so the lesson does not flash and home is not written twice. */
+    if (name === 'lesson' && !(kids() && kids().lessonLive && kids().lessonLive())) {
+      if (history.length > 1) history.back();
+      else G.route('home', { replace: true });
+      return;
+    }
     if (name === 'lesson' && routeName !== 'lesson') lessonFrom = routeName;
     routeName = name;
     G.clearCelebrations();

@@ -434,9 +434,12 @@
     }
     return `<button type="button" class="ln locked" data-open="${idx}" aria-disabled="true">${num}<span class="tx">${title}<span class="st">נפתח לפי הסדר</span></span></button>`;
   }
+  function pathWorlds() {
+    return K.worldSummary(st(), WORLDS, LESSONS).filter((ws) => ws.lessons.length);
+  }
   function homeSections(next, mark) {
     const reach = next ? next.world : 0;
-    return K.worldSummary(st(), WORLDS, LESSONS).filter((ws) => ws.lessons.length).map((ws) => {
+    return pathWorlds().map((ws) => {
       const later = next && ws.world.id > reach;
       const rows = ws.lessons.map((l) => {
         if (mark && view.pick === l.id && !K.done(st(), l.id)) return pickBlock(l);
@@ -619,7 +622,7 @@
     const host = $('progKids'); if (!host) return;
     const s = st();
     const tot = K.totals(s, LESSONS);
-    const rows = K.worldSummary(s, WORLDS, LESSONS).map((ws) =>
+    const rows = pathWorlds().map((ws) =>
       `<div class="k-prow"><b>${esc(ws.world.title)}</b><span>${ws.done} מתוך ${ws.lessons.length}${ws.known ? ' · ' + ws.known + ' ידוע' : ''}</span></div>`).join('');
     host.innerHTML = `<div class="k-psum"><div><b>${tot.done}/${tot.count}</b><span>הושלמו</span></div><div><b>${tot.known}</b><span>ידוע</span></div></div>${rows}`;
   };
@@ -636,6 +639,7 @@
   }
   function clearResume() { try { localStorage.removeItem(K.RESUME_KEY); } catch (e) {} }
   KU.resumable = () => K.resumeState(st(), LESSONS, loadResume());
+  KU.lessonLive = function () { return !!L; };
 
   KU.open = function (idx, from) {
     const lesson = LESSONS[idx];

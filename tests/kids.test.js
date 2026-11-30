@@ -1610,10 +1610,8 @@ check('shell bar, history back, and the settings screen', () => {
   assert.ok(!nav[0]._on && !nav[1]._on && !nav[2]._on, 'settings leaves every item quiet');
   assert.strictEqual(els.shellBack.hidden, false, 'settings has a back arrow');
   assert.ok(!classes.has('shell-off'), 'bar on settings');
-  context.HPGame.route('lesson');
-  assert.ok(classes.has('shell-off'), 'bar leaves during a lesson');
+  assert.strictEqual(context.HPGame.shellOpen('lesson', false), false, 'bar leaves during a lesson');
   assert.strictEqual(context.HPGame.shellOpen('practice', false), false, 'the practice quiz has no bar');
-  context.HPGame.route('home');
   context.HPKids._test.setMark(true);
   assert.ok(classes.has('is-mark') && classes.has('shell-off'), 'bar leaves in mark mode');
   context.HPKids._test.setMark(false);
@@ -1623,6 +1621,7 @@ check('shell bar, history back, and the settings screen', () => {
   const l14 = LESSONS.findIndex(function (l) { return l.id === 'L14'; });
   context.HPKids.open(l14, { idx: l14, phase: 'try', i: 1, firstOk: 0, quizPts: 0 });
   assert.ok(shown('lesson'), 'opening from home shows the lesson before hashchange');
+  assert.ok(classes.has('shell-off'), 'the open lesson hides the bar');
   const stage = els.kStage;
   const keys = stage.querySelectorAll('.wk');
   assert.ok(keys.length >= 15, 'two octaves are built');
@@ -1633,6 +1632,12 @@ check('shell bar, history back, and the settings screen', () => {
   assert.strictEqual(hash, '#home');
   assert.ok(shown('home') && !shown('lesson'), '× does not leave the lesson open');
   assert.ok(!(stack.length >= 2 && stack[stack.length - 1] === '#home' && stack[stack.length - 2] === '#home'), 'one back is not spent on a duplicate home');
+  stack.push('#lesson');
+  hash = '#lesson';
+  (listeners.hashchange || []).forEach(function (fn) { fn(); });
+  assert.strictEqual(hash, '#home', 'forward into the closed lesson returns home');
+  assert.deepStrictEqual(stack, homeStack, 'forward does not write a second home');
+  assert.ok(shown('home') && !shown('lesson'), 'the closed lesson is not shown');
   const bars = [];
   ['home', 'drills', 'progress', 'settings', 'summary'].forEach(function (name) {
     context.HPGame.route(name);
@@ -1651,6 +1656,48 @@ check('shell bar, history back, and the settings screen', () => {
   assert.strictEqual(hashPaints, 0, 'the matching hashchange does not paint again');
   context.history.back();
   assert.strictEqual(hashPaints, 1, 'back still paints the previous screen');
+});
+
+check('progress lists the same worlds as home, with the same totals', () => {
+  const vm = require('vm');
+  const els = {};
+  const context = vm.createContext({
+    console: console,
+    setTimeout: function () { return 0; },
+    clearTimeout: function () {},
+    document: {
+      readyState: 'loading',
+      addEventListener: function () {},
+      getElementById: function (id) {
+        if (!els[id]) els[id] = { id: id, innerHTML: '', hidden: false, classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } }, querySelector: function () { return null; }, querySelectorAll: function () { return []; } };
+        return els[id];
+      },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return []; },
+      body: { classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } } },
+    },
+    location: { hash: '', pathname: '/', search: '' },
+    history: { replaceState: function () {}, length: 1, back: function () {} },
+    localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+  });
+  context.window = context;
+  context.HP = { kidsMusic: M, kidsLessons: { WORLDS: WORLDS, LESSONS: LESSONS }, kidsCore: K };
+  context.__hp = { st: { stats: {}, points: 0, streak: { best: 0 }, days: {}, log: [] }, persist: function () {} };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  context.HPKids.renderProgress();
+  const html = els.progKids.innerHTML;
+  const summary = K.worldSummary(context.__hp.st, WORLDS, LESSONS);
+  const on = summary.filter(function (ws) { return ws.lessons.length; });
+  const off = summary.filter(function (ws) { return !ws.lessons.length; });
+  assert.deepStrictEqual(on.map(function (ws) { return ws.world.id; }), [2, 3, 4, 6]);
+  on.forEach(function (ws) {
+    assert.ok(html.includes(ws.world.title), ws.world.title);
+    assert.ok(html.includes(ws.done + ' מתוך ' + ws.lessons.length), ws.world.id + ' count');
+  });
+  off.forEach(function (ws) { assert.ok(!html.includes(ws.world.title), 'off path ' + ws.world.title); });
+  const tot = K.totals(context.__hp.st, LESSONS);
+  assert.strictEqual(tot.count, 8);
+  assert.ok(html.includes(tot.done + '/' + tot.count), html);
 });
 
 console.log(`\n${passed} kids checks passed`);
