@@ -99,6 +99,39 @@
     return lessons.filter(function (l) { return !l.side && !l.off; });
   };
 
+  /* Screen numbers follow the path the learner sees, not the book id.
+     Worlds are 1..n in pathWorlds order, the list home and progress share.
+     Main lessons are 1..n along that path. A side lesson has no number. */
+  K.pathWorlds = function (worlds, lessons, st) {
+    return K.worldSummary(st || { stats: {} }, worlds, lessons).filter(function (ws) {
+      return ws.lessons.length > 0;
+    });
+  };
+  K.worldDisplayNumber = function (worlds, lessons, worldId) {
+    const list = K.pathWorlds(worlds, lessons);
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].world.id === worldId) return i + 1;
+    }
+    return null;
+  };
+  K.lessonDisplayNumber = function (lessons, lesson) {
+    if (!lesson || lesson.side || lesson.off) return null;
+    const order = K.displayOrder(lessons);
+    let n = 0;
+    for (let i = 0; i < order.length; i++) {
+      if (order[i].side) continue;
+      n += 1;
+      if (order[i].id === lesson.id) return n;
+    }
+    return null;
+  };
+  K.lessonDisplayLabel = function (lessons, lesson) {
+    if (lesson && lesson.side) return 'שיעור צד';
+    const n = K.lessonDisplayNumber(lessons, lesson);
+    if (n == null) return '';
+    return 'שיעור ' + n;
+  };
+
   K.starsFor = function (firstTryCorrect, total) {
     if (!total) return 1;
     const r = firstTryCorrect / total;

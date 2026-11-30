@@ -363,13 +363,18 @@
     return 'הושלם';
   }
 
+  function numHTML(l) {
+    const n = K.lessonDisplayNumber(LESSONS, l);
+    if (n == null) return '<span class="n"></span>';
+    return `<span class="n">${n}</span>`;
+  }
   function rowHTML(l, opts) {
     const s = st();
     const idx = idxOf(l.id);
     const open = K.unlocked(s, LESSONS, idx);
     const played = K.played(s, l.id);
     const known = K.known(s, l.id);
-    const num = `<span class="n">${l.n}</span>`;
+    const num = numHTML(l);
     const title = `<b>${rich(l.title)}</b>`;
     if (known) {
       if (opts.mark) return `<div class="ln known">${num}<span class="tx">${title}<span class="st">יודע</span></span></div>`;
@@ -382,26 +387,27 @@
     }
     if (opts.mark) {
       const sub = l.side ? 'חדש · שיעור תוספת' : (open ? 'עוד לא הושלם' : 'נפתח לפי הסדר');
-      return `<button type="button" class="ln" data-pick="${l.id}"><span class="n">${l.n}</span><span class="tx">${title}<span class="st">${sub}</span></span></button>`;
+      return `<button type="button" class="ln" data-pick="${l.id}">${num}<span class="tx">${title}<span class="st">${sub}</span></span></button>`;
     }
     if (l.side && open) {
-      return `<button type="button" class="ln" data-open="${idx}"><span class="n">${l.n}</span><span class="tx">${title}<span class="tag">חדש</span></span></button>`;
+      return `<button type="button" class="ln" data-open="${idx}">${num}<span class="tx">${title}<span class="tag">חדש</span></span></button>`;
     }
     if (open && !l.side) {
-      return `<button type="button" class="ln" data-open="${idx}"><span class="n">${l.n}</span><span class="tx">${title}</span></button>`;
+      return `<button type="button" class="ln" data-open="${idx}">${num}<span class="tx">${title}</span></button>`;
     }
-    return `<button type="button" class="ln" data-open="${idx}" aria-disabled="true"><span class="n">${l.n}</span><span class="tx">${title}</span></button>`;
+    return `<button type="button" class="ln" data-open="${idx}" aria-disabled="true">${num}<span class="tx">${title}</span></button>`;
   }
   function nextBlock(l) {
-    return `<button type="button" class="next" data-open="${idxOf(l.id)}"><div class="row1"><span class="lbl">הבא בתור</span><span class="lbl">שיעור ${l.n}</span></div><h2>${rich(l.title)}</h2><div class="go"><span>להתחיל</span>${SVG.arrowL}</div></button>`;
+    return `<button type="button" class="next" data-open="${idxOf(l.id)}"><div class="row1"><span class="lbl">הבא בתור</span><span class="lbl">${K.lessonDisplayLabel(LESSONS, l)}</span></div><h2>${rich(l.title)}</h2><div class="go"><span>להתחיל</span>${SVG.arrowL}</div></button>`;
   }
   function pickBlock(l) {
     const order = K.displayOrder(LESSONS);
     const i = order.findIndex((x) => x.id === l.id);
     const sideIn = order.slice(0, i + 1).some((x) => x.side);
-    const note = '«עד כאן» מסמן גם כל שיעור לפניו שעוד לא הושלם.' + (sideIn ? ` שיעור ${order.find((x) => x.side).n} לא נכלל.` : '');
+    const side = order.find((x) => x.side);
+    const note = '«עד כאן» מסמן גם כל שיעור לפניו שעוד לא הושלם.' + (sideIn ? ` ${K.lessonDisplayLabel(LESSONS, side)} לא נכלל.` : '');
     const canRange = K.unmarkedThrough(st(), LESSONS, l.id).length > 0;
-    return `<div class="pick" aria-label="שיעור ${l.n} נבחר"><div class="head"><span class="n">${l.n}</span><b>${rich(l.title)}</b></div>
+    return `<div class="pick" aria-label="${K.lessonDisplayLabel(LESSONS, l)} נבחר"><div class="head">${numHTML(l)}<b>${rich(l.title)}</b></div>
       <div class="acts"><button type="button" class="big" data-know="one">יודע</button><button type="button" class="ghost" data-know="through"${canRange ? '' : ' disabled'}>עד כאן</button></div>
       <p class="note">${note}</p></div>`;
   }
@@ -410,7 +416,7 @@
   function homeRow(l, next) {
     const idx = idxOf(l.id);
     const open = K.unlocked(st(), LESSONS, idx);
-    const num = `<span class="n">${l.n}</span>`;
+    const num = numHTML(l);
     const title = `<b>${rich(l.title)}</b>`;
     if (K.known(st(), l.id)) {
       return `<button type="button" class="ln known" data-open="${idx}">${num}<span class="tx">${title}<span class="st">יודע</span></span></button>`;
@@ -435,7 +441,7 @@
     return `<button type="button" class="ln locked" data-open="${idx}" aria-disabled="true">${num}<span class="tx">${title}<span class="st">נפתח לפי הסדר</span></span></button>`;
   }
   function pathWorlds() {
-    return K.worldSummary(st(), WORLDS, LESSONS).filter((ws) => ws.lessons.length);
+    return K.pathWorlds(WORLDS, LESSONS, st());
   }
   /* Side lessons stay on the sheet, but a world count is the main path only, so the
      worlds add up to K.totals(). */
@@ -452,7 +458,8 @@
         if (mark && view.pick === l.id && !K.done(st(), l.id)) return pickBlock(l);
         return mark ? rowHTML(l, { mark: true }) : homeRow(l, next);
       }).join('');
-      return `<section${later ? ' class="later"' : ''}><div class="wh"><span class="n">${ws.world.id}</span><span class="tx">${esc(ws.world.title)}</span><span class="c">${wc.done} מתוך ${wc.count}</span></div><div class="list${mark ? ' mm' : ''}">${rows}</div></section>`;
+      const wn = K.worldDisplayNumber(WORLDS, LESSONS, ws.world.id);
+      return `<section${later ? ' class="later"' : ''}><div class="wh"><span class="n">${wn}</span><span class="tx">${esc(ws.world.title)}</span><span class="c">${wc.done} מתוך ${wc.count}</span></div><div class="list${mark ? ' mm' : ''}">${rows}</div></section>`;
     }).join('');
   }
 
@@ -498,14 +505,18 @@
       }).join('')}</div>`;
     }
     const wc = worldCount(ws);
-    const nxtW = WORLDS.find((x) => x.id === w.id + 1);
-    const nxtSum = nxtW && K.worldSummary(st(), WORLDS, LESSONS).find((x) => x.world.id === nxtW.id);
-    const after = nxtSum ? `<p class="after">אחרי עולם ${w.id}: <b>עולם ${nxtW.id} · ${esc(nxtW.title)}</b> · ${worldCount(nxtSum).count} שיעורים</p>` : '';
+    const wn = K.worldDisplayNumber(WORLDS, LESSONS, w.id);
+    const path = pathWorlds();
+    let place = -1;
+    for (let i = 0; i < path.length; i++) if (path[i].world.id === w.id) place = i;
+    const nxtSum = place >= 0 ? path[place + 1] : null;
+    const nxtN = nxtSum ? K.worldDisplayNumber(WORLDS, LESSONS, nxtSum.world.id) : null;
+    const after = nxtSum ? `<p class="after">אחרי עולם ${wn}: <b>עולם ${nxtN} · ${esc(nxtSum.world.title)}</b> · ${worldCount(nxtSum).count} שיעורים</p>` : '';
     const head = view.mark
       ? `<header class="top"><p class="k" style="font-size:var(--t3)">סימון שיעורים</p><button type="button" class="chip" data-mark-end>סיום</button></header>
          <section class="hd"><p style="font-size:var(--t3);font-weight:700;line-height:1.3">הקישו על שיעור שאתם כבר יודעים.</p><p class="lbl" style="margin-top:var(--s2);font-size:var(--t2)">שיעור שסומן לא נחשב כהושלם, והסימון סופי.</p></section>`
       : `<header class="top"><button type="button" class="ib" data-back aria-label="חזרה למסלול">${SVG.back}</button><button type="button" class="qlink" data-mark>לסמן מה שאני יודע</button></header>
-         <section class="hd"><p class="lbl" style="font-weight:700">עולם ${w.id}</p><h1 class="k">${esc(w.title)}</h1><p class="sub">${esc(w.sub)}</p>
+         <section class="hd"><p class="lbl" style="font-weight:700">עולם ${wn}</p><h1 class="k">${esc(w.title)}</h1><p class="sub">${esc(w.sub)}</p>
          <div class="prog"><div class="seg" aria-hidden="true">${segHTML(ws.lessons)}</div><b>${wc.done} מתוך ${wc.count} הושלמו</b>${knownBit}</div>
          ${view.saved ? `<p class="saved" role="status">${esc(view.saved)}</p>` : ''}</section>`;
     return `<div class="col1">${head}</div><main class="sheet">${list}${view.mark ? '' : after}</main>${confirmHTML()}`;
@@ -522,11 +533,12 @@
     const ai = order.findIndex((l) => l.id === c.anchor);
     const excluded = c.kind === 'through' && order.slice(0, ai + 1).some((l) => l.side);
     let detail;
+    const shown = K.lessonDisplayLabel(LESSONS, anchor);
     if (c.kind === 'through') {
       detail = n === 1
-        ? `עד שיעור ${anchor.n} נשאר רק שיעור אחד שלא הושלם.`
-        : `עד שיעור ${anchor.n} יש ${n} שיעורים שלא הושלמו.`;
-      if (excluded) detail += ' שיעור 31 הוא שיעור תוספת ולא נכלל.';
+        ? `עד ${shown} נשאר רק שיעור אחד שלא הושלם.`
+        : `עד ${shown} יש ${n} שיעורים שלא הושלמו.`;
+      if (excluded) detail += ' ' + K.lessonDisplayLabel(LESSONS, order.find((l) => l.side)) + ' הוא שיעור תוספת ולא נכלל.';
     } else detail = 'השיעור יסומן כידוע, והוא לא נחשב כהושלם.';
     const extra = {};
     ids.forEach((id) => { extra[id] = true; });
@@ -534,12 +546,13 @@
     const nxt = ni == null ? null : LESSONS[ni];
     const cur = nextLesson();
     let after;
+    const nxtLabel = nxt ? K.lessonDisplayLabel(LESSONS, nxt) : '';
     if (!nxt) after = 'אחרי הסימון אין שיעור הבא בתור.';
-    else if (cur && cur.id === nxt.id) after = `אחרי הסימון, הבא בתור נשאר שיעור ${nxt.n}.`;
-    else after = `אחרי הסימון, הבא בתור יהיה שיעור ${nxt.n}.`;
+    else if (cur && cur.id === nxt.id) after = `אחרי הסימון, הבא בתור נשאר ${nxtLabel}.`;
+    else after = `אחרי הסימון, הבא בתור יהיה ${nxtLabel}.`;
     const rows = ids.map((id) => {
       const l = byId(id);
-      return `<div class="ln"><span class="n">${l.n}</span><span class="tx"><b>${rich(l.title)}</b><span class="st">יסומן כידוע</span></span></div>`;
+      return `<div class="ln">${numHTML(l)}<span class="tx"><b>${rich(l.title)}</b><span class="st">יסומן כידוע</span></span></div>`;
     }).join('');
     const label = c.kind === 'through' ? 'עד כאן' : 'יודע';
     return `<div class="scrim" data-cancel></div><section class="cs" role="dialog" aria-modal="true"><p class="lbl" style="font-weight:700">${label}</p><h2>${title}</h2><p>${detail}</p>${rows}<p>בלי כוכבים ובלי נקודות. ${after}</p><p class="final">אי אפשר לבטל.</p><p class="lbl" style="margin-top:2px">הסימון נשמר בכל המכשירים שלכם.</p><div class="btns"><button type="button" class="big" data-confirm>כן, סמן</button><button type="button" class="ghost" data-cancel>ביטול</button></div></section>`;
@@ -552,7 +565,8 @@
     const nxt = ni == null ? null : LESSONS[ni];
     const cur = nextLesson();
     const who = ids.length === 1 ? `«${shortTitle(byId(ids[0]))}» מסומן כידוע` : `${ids.length} שיעורים סומנו כידוע`;
-    const tail = !nxt ? 'אין שיעור הבא בתור.' : (cur && cur.id === nxt.id ? `הבא בתור נשאר שיעור ${nxt.n}.` : `הבא בתור יהיה שיעור ${nxt.n}.`);
+    const nxtLabel = nxt ? K.lessonDisplayLabel(LESSONS, nxt) : '';
+    const tail = !nxt ? 'אין שיעור הבא בתור.' : (cur && cur.id === nxt.id ? `הבא בתור נשאר ${nxtLabel}.` : `הבא בתור יהיה ${nxtLabel}.`);
     return `נשמר. ${who}. ${tail}`;
   }
 
@@ -632,7 +646,8 @@
     const tot = K.totals(s, LESSONS);
     const rows = pathWorlds().map((ws) => {
       const wc = worldCount(ws);
-      return `<div class="k-prow"><b>${esc(ws.world.title)}</b><span>${wc.done} מתוך ${wc.count}${ws.known ? ' · ' + ws.known + ' ידוע' : ''}</span></div>`;
+      const wn = K.worldDisplayNumber(WORLDS, LESSONS, ws.world.id);
+      return `<div class="k-prow"><b><bdi dir="ltr">${wn}</bdi> ${esc(ws.world.title)}</b><span>${wc.done} מתוך ${wc.count}${ws.known ? ' · ' + ws.known + ' ידוע' : ''}</span></div>`;
     }).join('');
     host.innerHTML = `<div class="k-psum"><div><b>${tot.done}/${tot.count}</b><span>הושלמו</span></div><div><b>${tot.known}</b><span>ידוע</span></div></div>${rows}`;
   };
@@ -739,6 +754,12 @@
   }
   function afterTry(i, n) { return i < n - 1 ? 'try' : 'quiz'; }
 
+  function kickHTML(lesson) {
+    const title = esc(lesson.title);
+    if (lesson.side) return `שיעור צד · ${title}`;
+    const n = K.lessonDisplayNumber(LESSONS, lesson);
+    return `שיעור <span dir="ltr">${n}</span> · ${title}`;
+  }
   function renderLesson() {
     const scr = $('screen-lesson'); if (!scr || !L) return;
     scr.className = 'screen k-lesson';
@@ -746,7 +767,7 @@
     bar.className = 'k-lbar lt';
     bar.innerHTML = `<button type="button" class="ib k-close" aria-label="יציאה מהשיעור">${SVG.close}</button>
       <div class="steps"><div class="sbar" role="progressbar" aria-label="שלב בשיעור">${stepsBar()}</div>
-      <p class="kick">שיעור <span dir="ltr">${L.lesson.n}</span> · ${esc(L.lesson.title)}</p></div>`;
+      <p class="kick">${kickHTML(L.lesson)}</p></div>`;
     bar.querySelector('.k-close').onclick = exitLesson;
     const stage = $('kStage');
     stage.className = 'k-stage lb';
