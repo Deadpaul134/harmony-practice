@@ -276,6 +276,7 @@ bdi.mt { direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-weight
 #kidsSettings .hint, #kidsSettings .home-credits, #kidsSettings .set-privacy, #kidsSettings .set-privacy a { color: var(--muted); font-size: var(--t1); font-weight: 500; }
 #kidsSettings .set-privacy { margin-top: var(--s5); text-align: start; }
 #kidsSettings .home-credits { margin-top: var(--s2); line-height: 1.45; text-align: start; }
+#kidsSettings .home-credits bdi { white-space: nowrap; }
 #kidsSettings .home-credits a { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 #kidsSettings .set-ln {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
@@ -413,6 +414,17 @@ body.c-app .card { background: none; border: 0; border-radius: 0; box-shadow: no
 #screen-practice .choice.bad b, #screen-practice .choice.bad span,
 #screen-practice .choice.bad:disabled b, #screen-practice .choice.miss b,
 #screen-practice .choice.miss span { color: var(--ink); background: none; }
+#screen-practice .choice:disabled:not(.ok):not(.bad):not(.miss) {
+  background-color: var(--line); color: var(--muted); border-color: var(--line);
+}
+#screen-practice .choice:disabled:not(.ok):not(.bad):not(.miss) b,
+#screen-practice .choice:disabled:not(.ok):not(.bad):not(.miss) span {
+  color: var(--muted); background: none;
+}
+.prompt .cling {
+  display: inline-block; white-space: nowrap; vertical-align: baseline; unicode-bidi: isolate;
+}
+.fb .eq { unicode-bidi: isolate; }
 #screen-practice .seq .cell { border: 2px solid var(--ink); border-radius: var(--r); background: var(--bone); color: var(--ink); box-shadow: none; }
 #screen-practice .seq .cell.ok { background: var(--ox); color: var(--bone); border-color: var(--ox); }
 #screen-practice .seq .cell.bad { background: var(--bone); color: var(--ink); border: 2px solid var(--ink); }

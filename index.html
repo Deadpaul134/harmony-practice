@@ -823,7 +823,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         <p class="hint" id="installDone" hidden>האפליקציה כבר מותקנת.</p>
       </div>
       <p class="set-privacy"><a href="privacy.html">מדיניות פרטיות</a></p>
-      <p class="home-credits hint">קרדיטים: צלילי פסנתר <bdi dir="ltr">Salamander Grand Piano V3</bdi> מאת<br><bdi dir="ltr">Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</bdi></p>
+      <p class="home-credits hint">קרדיטים: צלילי פסנתר <bdi dir="ltr">Salamander Grand Piano V3</bdi> מאת <bdi dir="ltr">Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</bdi></p>
     </div>
   </div>
 </section>
@@ -989,7 +989,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   const simple = p => SIMPLE[mod(p, 12)];
   // spell the note on letter l that sounds as pitch class p
   const onLetter = (l, p) => { l = mod(l, 7); let d = mod(p - NAT[l], 12); if (d > 6) d -= 12; return { l, a: d }; };
-  const sounds = (n) => { const s = simple(pc(n)); return (s.l === n.l && s.a === n.a) ? '' : ` <span style="color:var(--muted)">(נשמע כמו ${N(s)})</span>`; };
+  const sounds = (n) => { const s = simple(pc(n)); return (s.l === n.l && s.a === n.a) ? '' : ` <span style="color:var(--muted)">(נשמע כמו ${N(s)}<bdi dir="rtl">)</bdi></span>`; };
 
   const IV = [
     { s: 0,  sym: 'P.U', he: 'פרימה זכה',    num: 1 },
@@ -1009,12 +1009,16 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   const IVM = IV.filter(i => i.s > 0 && i.s < 12); // musical intervals used in building
   const S = (i) => `<span class="n">${i.sym}</span>`;
   const arrow = d => d > 0 ? '↑' : '↓';
+  const ltr = (html) => `<bdi dir="ltr">${html}</bdi>`;
+  const cling = (html) => `<span class="cling">${html}</span>`;
+  const stop = `<bdi dir="rtl">.</bdi>`;
   const spellIv = (n, iv, dir) => onLetter(n.l + dir * (iv.num - 1), pc(n) + dir * iv.s);
   const ivHint = (iv) => {
-    if (iv.num === 6) return `סקסטה = 12 פחות טרצה: ${iv.he} = 12 − ${12 - iv.s} = ${iv.s}.`;
-    if (iv.num === 7) return `ספטימה = אוקטבה פחות ${iv.s === 11 ? 'חצי טון' : 'טון'}: 12 − ${12 - iv.s} = ${iv.s}.`;
+    const eq = (html) => `<span class="eq" dir="rtl">${html}${stop}</span>`;
+    if (iv.num === 6) return eq(`סקסטה = ${ltr(12)} פחות טרצה: ${iv.he} = ${ltr(12)} − ${ltr(12 - iv.s)} = ${ltr(iv.s)}`);
+    if (iv.num === 7) return eq(`ספטימה = אוקטבה פחות ${iv.s === 11 ? 'חצי טון' : 'טון'}: ${ltr(12)} − ${ltr(12 - iv.s)} = ${ltr(iv.s)}`);
     if (iv.s === 6) return 'טריטון = שלושה טונים שלמים = 6 חצאי טונים (נכתב +4 או −5).';
-    return `${iv.he} = ${iv.s} חצאי טונים.`;
+    return eq(`${iv.he} = ${ltr(iv.s)} חצאי טונים`);
   };
 
   const NOTES = {
@@ -1089,7 +1093,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   const taskWhich = (x, d) =>
     `הצליל ${N(x)} הוא הדרגה ${D(d)} (${DEG_HE[d]}) של סולם מז׳ורי כלשהו. מצא את הטוניקה – באיזה סולם מדובר?`;
   const taskWhat = (root, d) =>
-    `בסולם ${N(root)} מז׳ור, מהו הצליל שנמצא בדרגה ${D(d)} (${DEG_HE[d]})?`;
+    `${cling(`בסולם ${N(root)}`)} מז׳ור, מהו הצליל שנמצא בדרגה ${D(d)} (${DEG_HE[d]})?`;
 
   // ---------- exercises ----------
   // kind: choice | key | keys | chain
@@ -1098,7 +1102,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       { id: 'iv-count', title: 'כמה חצאי טונים', gen(lv) {
         const iv = rnd(lv === 1 ? IV.filter(i => [0,2,4,5,7,9,11,12].includes(i.s)) : IV);
         return {
-          prompt: `כמה חצאי טונים יש ב־<bdi class="big" dir="ltr">${S(iv)}</bdi>&#x200F;?<br><span style="font-size:15px;color:var(--muted)">${iv.he}</span>`,
+          prompt: `כמה חצאי טונים יש ${cling(`ב־<bdi class="big" dir="ltr">${S(iv)}?</bdi>`)}<br><span style="font-size:15px;color:var(--muted)">${iv.he}</span>`,
           kind: 'choice', choices: [...Array(13).keys()].map(v => ({ label: String(v), value: v })),
           correct: iv.s,
           explain: () => ivHint(iv),
@@ -1117,7 +1121,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
           prompt: `מה המרווח?<div class="seq" style="margin-top:10px"><div class="cell">${nm(a)}</div><div class="cell" style="border:0;font-size:26px">${dir > 0 ? '→ ↑' : '→ ↓'}</div><div class="cell">${nm(b)}</div></div><span style="font-size:15px;color:var(--muted)">${dir > 0 ? 'מהתו הראשון למעלה' : 'מהתו הראשון למטה'}</span>`,
           kind: 'choice', choices: IVM.map(i => ({ label: i.sym, sub: i.he, value: i.s })),
           correct: iv.s,
-          explain: () => `מ־${N(a)} ${dir > 0 ? 'עולים' : 'יורדים'} ${iv.s} חצאי טונים עד ${N(b)} ← ${S(iv)} ${iv.he}.`,
+          explain: () => `<span class="eq" dir="rtl">${cling(`מ־${N(a)}`)} ${dir > 0 ? 'עולים' : 'יורדים'} ${ltr(iv.s)} חצאי טונים עד ${N(b)} ← ${ltr(S(iv))} ${iv.he}${stop}</span>`,
         };
       }},
       { id: 'iv-build', title: 'בנה מרווח', gen(lv) {
@@ -1125,9 +1129,9 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         const b = spellIv(a, iv, dir);
         const show = Math.abs(b.a) > 2 ? simple(pc(b)) : b;
         return {
-          prompt: `לחץ על התו שנמצא <b>${iv.he}</b> ${S(iv)}${arrow(dir)} ${dir > 0 ? 'מעל' : 'מתחת ל'}־<bdi class="big" dir="ltr">${N(a)}</bdi>`,
+          prompt: `לחץ על התו שנמצא <b>${iv.he}</b> ${ltr(`${S(iv)}${arrow(dir)}`)} ${cling(`${dir > 0 ? 'מעל' : 'מתחת ל'}־<bdi class="big" dir="ltr">${N(a)}</bdi>`)}`,
           kind: 'key', correct: pc(b),
-          explain: () => `${N(a)} ${dir > 0 ? '+' : '−'} ${iv.s} חצאי טונים = ${N(show)}${sounds(show)}.`,
+          explain: () => `<span class="eq" dir="rtl">${N(a)} ${dir > 0 ? '+' : '−'} ${ltr(iv.s)} חצאי טונים = ${N(show)}${sounds(show)}${stop}</span>`,
         };
       }},
       { id: 'iv-chain', title: 'שרשרת מרווחים', gen(lv) {
@@ -1148,7 +1152,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       { id: 'md-build', title: 'בנה מודוס', gen(lv) {
         const { r, m, notes } = pickMode(lv);
         return {
-          prompt: `בחר את שבעת הצלילים של <bdi class="big n" dir="ltr">${nm(r)} ${m.en}</bdi><br><span style="font-size:15px;color:var(--muted)">${m.he}</span>`,
+          prompt: `בחר את שבעת הצלילים של ${cling(`<bdi class="big n" dir="ltr">${nm(r)} ${m.en}</bdi>`)}<br><span style="font-size:15px;color:var(--muted)">${m.he}</span>`,
           kind: 'keys', correct: notes.map(pc),
           explain: () => `${m.he} = ${m.desc}.${seqHTML(notes, i => m.ch.includes(i) ? ' cur' : '')}<p style="font-size:13px;color:var(--muted)">מסומן: הצליל האופייני.</p>`,
         };
@@ -1159,7 +1163,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
           prompt: `איזה מודוס זה?${seqHTML(notes)}`,
           kind: 'choice', choices: MODES.map(x => ({ label: x.he, sub: x.en, value: x.en })),
           correct: m.en,
-          explain: () => `${N(r)} ${m.en}: ${m.desc}.`,
+          explain: () => `<span class="eq" dir="rtl">${N(r)} ${ltr(m.en)}: ${m.desc}${stop}</span>`,
         };
       }},
       { id: 'md-parent', title: 'סולם האב', gen(lv) {
@@ -1167,18 +1171,18 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         const par = onLetter(r.l - (m.deg - 1), pc(r) - MAJ[m.deg - 1]);
         const show = Math.abs(par.a) > 1 ? simple(pc(par)) : par;
         return {
-          prompt: `מהו סולם האב (המז'ורי) של <bdi class="big n" dir="ltr">${nm(r)} ${m.en}</bdi>&#x200F;?`,
+          prompt: `מהו סולם האב (המז'ורי) של ${cling(`<bdi class="big n" dir="ltr">${nm(r)} ${m.en}?</bdi>`)}`,
           kind: 'key', correct: pc(par),
-          explain: () => `${m.he} הוא מדרגה ${m.deg} בסולם האב. ${m.deg === 1 ? 'אותו צליל' : `יורדים ${MAJ[m.deg - 1]} חצאי טונים מ־${N(r)}`} ← ${N(show)} מז'ור${sounds(show)}.`,
+          explain: () => `<span class="eq" dir="rtl">${m.he} הוא מדרגה ${ltr(m.deg)} בסולם האב. ${m.deg === 1 ? 'אותו צליל' : `יורדים ${ltr(MAJ[m.deg - 1])} חצאי טונים ${cling(`מ־${N(r)}`)}`} ← ${N(show)} מז'ור${sounds(show)}${stop}</span>`,
         };
       }},
       { id: 'md-char', title: 'הצליל האופייני', gen(lv) {
         const { r, m, notes } = pickMode(lv, x => x.ch.length);
         const two = m.ch.length > 1;
         return {
-          prompt: `מהו ${two ? 'אחד הצלילים האופייניים' : 'הצליל האופייני'} של <bdi class="big n" dir="ltr">${nm(r)} ${m.en}</bdi>&#x200F;?`,
+          prompt: `מהו ${two ? 'אחד הצלילים האופייניים' : 'הצליל האופייני'} של ${cling(`<bdi class="big n" dir="ltr">${nm(r)} ${m.en}?</bdi>`)}`,
           kind: 'key', correct: m.ch.map(i => pc(notes[i])),
-          explain: () => `${m.he} = ${m.desc}. ${two ? 'הצלילים האופייניים' : 'הצליל האופייני'}: ${m.ch.map(i => N(notes[i])).join(' ו־')}.`,
+          explain: () => `<span class="eq" dir="rtl">${m.he} = ${m.desc}. ${two ? 'הצלילים האופייניים' : 'הצליל האופייני'}: ${m.ch.map(i => N(notes[i])).join(' ו־')}${stop}</span>`,
         };
       }},
       { id: 'md-alter', title: 'שינויים ביחס למז\'ור', gen() {
@@ -1186,14 +1190,14 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         const order = `מהבהיר לכהה: לידי (${D('#4')}), יוני, מיקסולידי (${D('b7')}), דורי (+${D('b3')}), אאולי (+${D('b6')}), פריגי (+${D('b2')}), לוקרי (+${D('b5')}). כל צעד מוסיף את הבמול הבא בסדר ${D('b7')}, ${D('b3')}, ${D('b6')}, ${D('b2')}, ${D('b5')}.`;
         const show = a => a.length ? `<span dir="ltr">${a.map(D).join(' ')}</span>` : 'בלי שינוי';
         if (Math.random() < .5) return {
-          prompt: `מהם השינויים של <span class="big">${m.he}</span> <span class="n">${m.en}</span> ביחס למז'ור?<br><span style="font-size:15px;color:var(--muted)">בחר את כל השינויים ולחץ "בדוק". אם אין שינוי, לא לבחור כלום.</span>`,
+          prompt: `מהם השינויים של <span class="big">${m.he}</span> ${cling(ltr(m.en))} ביחס למז'ור?<br><span style="font-size:15px;color:var(--muted)">בחר את כל השינויים ולחץ "בדוק". אם אין שינוי, לא לבחור כלום.</span>`,
           kind: 'multi', choices: ALTS.map(a => ({ label: D(a), value: a })), correct: alt,
-          explain: () => `${m.he}: ${show(alt)}. ${order}`,
+          explain: () => `<span class="eq" dir="rtl">${m.he}: ${show(alt)}. ${order}</span>`,
         };
         return {
-          prompt: `איזה מודוס זה? ביחס למז'ור: <span class="big">${show(alt)}</span>`,
+          prompt: `איזה מודוס זה? ביחס למז'ור: ${cling(`<span class="big">${show(alt)}</span>`)}`,
           kind: 'choice', choices: MODES.map(x => ({ label: x.he, sub: x.en, value: x.en })), correct: m.en,
-          explain: () => `${show(alt)} = ${m.he}. ${order}`,
+          explain: () => `<span class="eq" dir="rtl">${show(alt)} = ${m.he}. ${order}</span>`,
         };
       }},
     ]},
@@ -1208,7 +1212,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
             prompt: `${formula(`${D(d)} = ${N(x)}`)}<span class="task">${taskWhich(x, d)}</span>`,
             kind: 'key', correct: pc(root),
             chroma: { x, d, root, dia },
-            explain: () => `ב־${N(root)} מז׳ור הדרגה ${deg} היא ${N(dia)}. ${alt > 0 ? 'מגביהים' : 'מנמיכים'} בחצי טון ← ${D(d)} = ${N(x)}. לכן הסולם הוא ${N(root)} מז׳ור${sounds(root)}.`,
+            explain: () => `<span class="eq" dir="rtl">${cling(`ב־${N(root)}`)} מז׳ור הדרגה ${ltr(deg)} היא ${N(dia)}${stop} ${alt > 0 ? 'מגביהים' : 'מנמיכים'} בחצי טון ← ${D(d)} = ${N(x)}${stop} לכן הסולם הוא ${N(root)} מז׳ור${sounds(root)}${stop}</span>`,
           };
         }
       }},
@@ -1216,10 +1220,10 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         const root = parse(rnd(KEYS[lv])), d = rnd(DEGS);
         const { dia, x, alt, deg } = chromaNoteInKey(root, d);
         return {
-          prompt: `<span class="big">בסולם ${N(root)} מז׳ור · ${D(d)}</span><span class="task">${taskWhat(root, d)}</span>`,
+          prompt: `<span class="big">${cling(`בסולם ${N(root)}`)} מז׳ור · ${cling(D(d))}</span><span class="task">${taskWhat(root, d)}</span>`,
           kind: 'key', correct: pc(x),
           chroma: { x, d, root, dia },
-          explain: () => `ב־${N(root)} מז׳ור הדרגה ${deg} היא ${N(dia)}. ${alt > 0 ? 'מגביהים' : 'מנמיכים'} בחצי טון ← ${D(d)} = ${N(x)}${sounds(x)}.`,
+          explain: () => `<span class="eq" dir="rtl">${cling(`ב־${N(root)}`)} מז׳ור הדרגה ${ltr(deg)} היא ${N(dia)}${stop} ${alt > 0 ? 'מגביהים' : 'מנמיכים'} בחצי טון ← ${D(d)} = ${N(x)}${sounds(x)}${stop}</span>`,
         };
       }},
     ]},
@@ -1449,7 +1453,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         kb.classList.add('locked'); done = true; draw(); done = false;
         const wrong = q.steps.map((s, k) => ({ s, k })).filter(o => !marks[o.k]);
         finish(allOk, allOk ? `כל ${q.steps.length} הצעדים נכונים.` : wrong.map(({ s }) =>
-          `${N(s.from)} ${S(s.iv)}${arrow(s.dir)} = ${s.iv.s} חצאי טונים ${s.dir > 0 ? 'למעלה' : 'למטה'} ← ${N(s.to)}${sounds(s.to)}`).join('<br>'));
+          `<span class="eq" dir="rtl">${N(s.from)} ${ltr(`${S(s.iv)}${arrow(s.dir)}`)} = ${ltr(s.iv.s)} חצאי טונים ${s.dir > 0 ? 'למעלה' : 'למטה'} ← ${N(s.to)}${sounds(s.to)}</span>`).join('<br>'));
       } else draw();
     });
     $('answer').appendChild(kb.wrap);
