@@ -65,6 +65,61 @@
   }
 
   /* ---------- keyboard ---------- */
+  /* Try keys are at least 40px. Show as many as fit; the rest scroll.
+     Figures stay squeezed into the piano. */
+  const TRY_KEY_MIN = 40;
+  function tryWindow(view, whites, midis, bkw) {
+    const n = whites.length;
+    const fit = Math.min(n, Math.max(1, Math.floor(view / TRY_KEY_MIN)));
+    const keyW = view / fit;
+    const bed = n * keyW;
+    const bw = bkw == null ? 26 : bkw;
+    function box(m) {
+      const i = whites.indexOf(m);
+      if (i !== -1) return { left: i * keyW, right: (i + 1) * keyW };
+      let gap = -1;
+      for (let k = 0; k < n - 1; k++) {
+        if (whites[k] < m && whites[k + 1] > m) gap = k;
+      }
+      if (gap < 0) {
+        const near = m < whites[0] ? 0 : n - 1;
+        return { left: near * keyW, right: (near + 1) * keyW };
+      }
+      const left = (gap + 1) * keyW - bw / 2;
+      return { left: left, right: left + bw };
+    }
+    const maxScroll = Math.max(0, bed - view);
+    const boxes = (midis || []).filter((m) => m != null).map(box);
+    if (!boxes.length) return { fit: fit, keyW: keyW, bed: bed, scroll: 0 };
+    const needL = Math.min.apply(null, boxes.map((b) => b.left));
+    const needR = Math.max.apply(null, boxes.map((b) => b.right));
+    let minS = Math.max(0, needR - view);
+    let maxS = Math.min(maxScroll, needL);
+    if (minS > maxS + 0.01) {
+      return { fit: fit, keyW: keyW, bed: bed, scroll: Math.max(0, Math.min(needL, maxScroll)) };
+    }
+    const span = needR - needL;
+    let left = needL - (view - span) / 2;
+    if (left < minS) left = minS;
+    if (left > maxS) left = maxS;
+    const slice = Math.min(16, keyW / 3);
+    const onEdge = (x) => Math.abs(x / keyW - Math.round(x / keyW)) * keyW < 0.5;
+    const cut = (x) => {
+      const hideL = x > 0.5, hideR = x + view < bed - 0.5;
+      return (!hideL || !onEdge(x)) && (!hideR || !onEdge(x + view));
+    };
+    if (!cut(left)) {
+      const opts = [];
+      if (left + view < bed - 0.5) opts.push(left + slice);
+      if (left > 0.5) opts.push(left - slice);
+      for (let i = 0; i < opts.length; i++) {
+        const c = opts[i];
+        if (c < minS - 0.01 || c > maxS + 0.01) continue;
+        if (cut(c)) { left = Math.max(minS, Math.min(maxS, c)); break; }
+      }
+    }
+    return { fit: fit, keyW: keyW, bed: bed, scroll: left };
+  }
   function keyboard(opts) {
     const r = (opts.range || 'C4 C5').split(/\s+/);
     const whites = M.whiteRange(r[0], r[1]).map(M.midi);
@@ -76,8 +131,7 @@
     el.setAttribute('aria-label', opts.aria || 'מקלדת');
     const hl = opts.hl || {};
     const tag = opts.fig ? 'span' : 'button';
-    const wide = !opts.fig && n > 8 ? ` style="width:${(n / 8) * 100}%"` : '';
-    let html = `<div class="kb-bed"${wide}>`;
+    let html = '<div class="kb-bed">';
     html += '<div class="whites">';
     whites.forEach((m) => {
       const k = M.keyName(m);
@@ -107,24 +161,58 @@
       b.classList.remove(cls); void b.offsetWidth; b.classList.add(cls);
       setTimeout(() => b.classList.remove(cls), 650);
     };
-    /* Show the notes, not the empty extra octave. */
-    el.reveal = (midis) => {
-      const keys = [...el.querySelectorAll('.wk')];
-      if (!keys.length || !midis || !midis.length) return;
-      const at = (m) => {
-        let best = 0;
-        keys.forEach((k, i) => { if (+k.dataset.m <= m) best = i; });
-        return best;
-      };
-      const lo = Math.min(...midis.map(at));
-      const hi = Math.max(...midis.map(at));
-      const keyW = keys[0].getBoundingClientRect().width;
+    /* Fit as many keys as 40px allows, then scroll the targets fully into view.
+       scrollLeft snaps to a device pixel, so a full window of targets is nudged back inside. */
+    el.place = (midis) => {
+      if (opts.fig) return;
       const view = el.clientWidth;
-      const span = (hi - lo + 1) * keyW;
-      let left = lo * keyW;
-      if (span < view) left -= (view - span) / 2;
-      const max = Math.max(0, el.scrollWidth - view);
-      el.scrollLeft = Math.max(0, Math.min(left, max));
+      if (!view) return;
+      const bed = el.querySelector('.kb-bed');
+      const keys = bed.querySelectorAll('.wk');
+      const bkw = parseFloat(getComputedStyle(el).getPropertyValue('--bkw')) || 26;
+      const show = midis || [];
+      const lay = tryWindow(view, whites, show, bkw);
+      const paint = (keyPx, scroll) => {
+        bed.style.width = (n * keyPx) + 'px';
+        keys.forEach((k) => { k.style.flex = '0 0 ' + keyPx + 'px'; });
+        bed.style.transform = '';
+        void bed.offsetWidth;
+        el.scrollLeft = scroll;
+        const fix = el.scrollLeft - scroll;
+        if (Math.abs(fix) > 0.01) bed.style.transform = 'translateX(' + fix + 'px)';
+      };
+      let keyPx = lay.keyW;
+      let scroll = lay.scroll;
+      const edges = () => {
+        const box = el.getBoundingClientRect();
+        let minL = box.right, maxR = box.left, any = false;
+        show.forEach((m) => {
+          const node = el.querySelector('[data-m="' + m + '"]');
+          if (!node) return;
+          any = true;
+          const r = node.getBoundingClientRect();
+          if (r.left < minL) minL = r.left;
+          if (r.right > maxR) maxR = r.right;
+        });
+        return { box: box, minL: minL, maxR: maxR, any: any };
+      };
+      paint(keyPx, scroll);
+      let edge = edges();
+      if (edge.any && edge.maxR - edge.minL > edge.box.width + 0.01 && lay.fit < n) {
+        keyPx -= (edge.maxR - edge.minL - edge.box.width + 0.1) / lay.fit;
+        scroll *= keyPx / lay.keyW;
+        paint(keyPx, scroll);
+        edge = edges();
+      }
+      if (edge.any) {
+        const overL = edge.box.left - edge.minL;
+        const overR = edge.maxR - edge.box.right;
+        if (overL > 0.01 || overR > 0.01) {
+          const cur = bed.style.transform ? parseFloat(bed.style.transform.replace(/[^-0-9.]/g, '')) : 0;
+          const dx = overL > 0.01 ? overL + 0.02 : -(overR + 0.02);
+          bed.style.transform = 'translateX(' + ((cur || 0) + dx) + 'px)';
+        }
+      }
     };
     return el;
   }
@@ -814,7 +902,8 @@
     host.appendChild(kb);
     const show = targets.map((x) => x.midi);
     if (t.mark) show.push(M.midi(t.mark));
-    requestAnimationFrame(() => kb.reveal(show));
+    kb.place(show);
+    requestAnimationFrame(() => kb.place(show));
     if (t.mode === 'seq' && targets.length) {
       const letter = M.keyName(targets[0].midi).letter;
       host.insertAdjacentHTML('afterend', tryLegend(letter));
@@ -1002,5 +1091,5 @@
     if (document.readyState === 'complete') run(); else window.addEventListener('load', run, { once: true });
   }
 
-  KU._test = { rich, prettyTok, sayParts, tryFoot, afterTry };
+  KU._test = { rich, prettyTok, sayParts, tryFoot, afterTry, tryWindow };
 })();

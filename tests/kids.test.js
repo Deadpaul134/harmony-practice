@@ -1295,6 +1295,81 @@ check('on-path try pianos span at least two octaves around the notes', () => {
   assert.ok(M.midi(wide.split(' ')[0]) <= M.midi('C3') && M.midi(wide.split(' ')[1]) >= M.midi('C5'), wide);
 });
 
+check('try window keeps every target in view, and a 680px piano shows all 15 keys', () => {
+  const vm = require('vm');
+  const context = vm.createContext({
+    console,
+    setTimeout,
+    document: {
+      addEventListener() {},
+      getElementById() { return null; },
+      readyState: 'loading',
+      body: { classList: { contains() { return false; } } },
+    },
+    location: { hash: '', pathname: '/', search: '' },
+    history: { replaceState() {} },
+    localStorage: { getItem() { return null; } },
+  });
+  context.window = context;
+  context.window.HP = { kidsMusic: M, kidsLessons: { WORLDS, LESSONS }, kidsCore: K };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  const tryWindow = context.HPKids._test.tryWindow;
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8');
+  assert.ok(!ui.includes('n / 8'), 'try keyboards no longer size the bed as eight keys');
+  function opened(id, i, view) {
+    const t = byId(id).try[i];
+    const notes = t.target.split(/\s+/).concat(t.mark ? [t.mark] : []);
+    const range = M.expandTryRange(t.range, notes);
+    const parts = range.split(' ');
+    const whites = M.whiteRange(parts[0], parts[1]).map((name) => M.midi(name));
+    const midis = notes.map((name) => M.midi(name));
+    return { whites: whites, midis: midis, w: tryWindow(view, whites, midis, view >= 700 ? 40 : 26) };
+  }
+  function boxOf(whites, midi, keyW, bkw) {
+    const i = whites.indexOf(midi);
+    if (i !== -1) return { left: i * keyW, right: (i + 1) * keyW };
+    let gap = 0;
+    whites.forEach((m, k) => { if (m < midi) gap = k; });
+    const left = (gap + 1) * keyW - bkw / 2;
+    return { left: left, right: left + bkw };
+  }
+  ['L08', 'L13', 'L14', 'L31', 'L15', 'L16', 'L19', 'L20', 'L21'].forEach((id) => {
+    byId(id).try.forEach((t, i) => {
+      [360, 390].forEach((view) => {
+        const o = opened(id, i, view);
+        assert.ok(o.w.keyW >= 40 - 0.01, id + ' try ' + (i + 1) + ' key ' + o.w.keyW);
+        assert.strictEqual(o.w.fit, Math.min(o.whites.length, Math.floor(view / 40)));
+        o.midis.forEach((m) => {
+          const b = boxOf(o.whites, m, o.w.keyW, 26);
+          assert.ok(b.left >= o.w.scroll - 0.05 && b.right <= o.w.scroll + view + 0.05,
+            id + ' try ' + (i + 1) + ' midi ' + m + ' at ' + view + ' scroll ' + o.w.scroll);
+        });
+      });
+    });
+  });
+  [360, 390].forEach((view) => {
+    const o = opened('L13', 0, view);
+    assert.strictEqual(o.w.fit, 9);
+    assert.ok(Math.abs(o.w.keyW - view / 9) < 0.01, o.w.keyW);
+    ['C4', 'E4', 'G4', 'D5'].forEach((name) => {
+      const b = boxOf(o.whites, M.midi(name), o.w.keyW, 26);
+      assert.ok(b.left >= o.w.scroll - 0.05 && b.right <= o.w.scroll + view + 0.05, name + ' fully in at ' + view);
+    });
+    const d5 = boxOf(o.whites, M.midi('D5'), o.w.keyW, 26);
+    assert.ok(d5.right - d5.left > view / 9 - 0.1, 'D5 is a full key');
+  });
+  const wide = opened('L14', 1, 680);
+  assert.strictEqual(wide.w.fit, 15);
+  assert.ok(Math.abs(wide.w.bed - 680) < 0.01, wide.w.bed);
+  assert.ok(Math.abs(wide.w.keyW - 680 / 15) < 0.01, wide.w.keyW);
+  let shown = 0;
+  wide.whites.forEach((m, i) => {
+    const left = i * wide.w.keyW, right = (i + 1) * wide.w.keyW;
+    if (right > wide.w.scroll + 0.5 && left < wide.w.scroll + 680 - 0.5) shown++;
+  });
+  assert.strictEqual(shown, 15);
+});
+
 check('home sheet lists every world; map next card CSS stays global', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'kids.css'), 'utf8');
