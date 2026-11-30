@@ -76,7 +76,9 @@
     el.setAttribute('aria-label', opts.aria || 'מקלדת');
     const hl = opts.hl || {};
     const tag = opts.fig ? 'span' : 'button';
-    let html = '<div class="whites">';
+    const wide = !opts.fig && n > 8 ? ` style="width:${(n / 8) * 100}%"` : '';
+    let html = `<div class="kb-bed"${wide}>`;
+    html += '<div class="whites">';
     whites.forEach((m) => {
       const k = M.keyName(m);
       const type = opts.fig ? '' : ' type="button"';
@@ -92,6 +94,7 @@
         html += `<${tag} class="bk" data-m="${bm}"${type} style="left:calc(${i + 1} * 100% / ${n} - var(--bkw) / 2)" aria-label="${esc(name)}"></${tag}>`;
       }
     });
+    html += '</div>';
     el.innerHTML = html;
     if (!opts.fig) {
       el.querySelectorAll('[data-m]').forEach((b) => {
@@ -103,6 +106,25 @@
       const b = el.key(m); if (!b) return;
       b.classList.remove(cls); void b.offsetWidth; b.classList.add(cls);
       setTimeout(() => b.classList.remove(cls), 650);
+    };
+    /* Show the notes, not the empty extra octave. */
+    el.reveal = (midis) => {
+      const keys = [...el.querySelectorAll('.wk')];
+      if (!keys.length || !midis || !midis.length) return;
+      const at = (m) => {
+        let best = 0;
+        keys.forEach((k, i) => { if (+k.dataset.m <= m) best = i; });
+        return best;
+      };
+      const lo = Math.min(...midis.map(at));
+      const hi = Math.max(...midis.map(at));
+      const keyW = keys[0].getBoundingClientRect().width;
+      const view = el.clientWidth;
+      const span = (hi - lo + 1) * keyW;
+      let left = lo * keyW;
+      if (span < view) left -= (view - span) / 2;
+      const max = Math.max(0, el.scrollWidth - view);
+      el.scrollLeft = Math.max(0, Math.min(left, max));
     };
     return el;
   }
@@ -597,6 +619,26 @@
     }
     return { title, body };
   }
+  /* A colon that introduces a Hebrew explanation moves that explanation into
+     the body. A colon that only names notes, a chord, or a joiner (ו־ ו ואז עד)
+     stays in the title. */
+  function explainsAfter(after) {
+    let t = String(after).replace(/\{[^}]*\}/g, ' ');
+    t = t.replace(/\*([^*]+)\*/g, '$1');
+    t = t.replace(/ואז/g, ' ').replace(/ו־/g, ' ').replace(/עד/g, ' ');
+    t = t.replace(/(^|[\s,.;])ו(?=$|[\s,.;])/g, ' ');
+    return /[א-ת]/.test(t);
+  }
+  function sayParts(s) {
+    const sp = splitSay(s);
+    const idx = sp.title.indexOf(':');
+    if (idx < 0 || !explainsAfter(sp.title.slice(idx + 1))) return sp;
+    const title = sp.title.slice(0, idx + 1);
+    const moved = sp.title.slice(idx + 1).replace(/^\s+/, '');
+    const body = sp.body ? moved + ' ' + sp.body : moved;
+    return { title: title, body: body };
+  }
+  function afterTry(i, n) { return i < n - 1 ? 'try' : 'quiz'; }
 
   function renderLesson() {
     const scr = $('screen-lesson'); if (!scr || !L) return;
@@ -626,7 +668,7 @@
     const ls = L.lesson;
     if (L.phase === 'learn') { if (L.i < ls.learn.length - 1) go('learn', L.i + 1); else go('hear'); }
     else if (L.phase === 'hear') go('try');
-    else if (L.phase === 'try') { if (L.i < ls.try.length - 1) go('try', L.i + 1); else go('quiz'); }
+    else if (L.phase === 'try') { const nxt = afterTry(L.i, ls.try.length); go(nxt, nxt === 'try' ? L.i + 1 : 0); }
     else if (L.phase === 'quiz') { if (L.i < ls.quiz.length - 1) go('quiz', L.i + 1); else finish(); }
   }
   function prevStep() {
@@ -634,7 +676,12 @@
     else if (L.phase === 'hear') go('learn', L.lesson.learn.length - 1);
     else if (L.phase === 'try') { if (L.i > 0) go('try', L.i - 1); else go('hear'); }
   }
-  const footNext = (label) => `<div class="foot">${L && canBack() ? `<button type="button" class="ghost" data-act="back">${SVG.arrowR}הקודם</button>` : ''}<button type="button" class="big" data-act="next">${label}${SVG.arrowL}</button></div>`;
+  const footNext = (label) => tryFoot(true, label);
+  function tryFoot(done, label) {
+    const back = L && canBack() ? `<button type="button" class="ghost" data-act="back">${SVG.arrowR}הקודם</button>` : '';
+    if (!done) return `<div class="foot">${back}<button type="button" class="quiet" data-act="next">דלגו</button></div>`;
+    return `<div class="foot">${back}<button type="button" class="big" data-act="next">${label || 'הבא'}${SVG.arrowL}</button></div>`;
+  }
   function canBack() {
     if (!L) return false;
     if (L.phase === 'learn') return L.i > 0;
@@ -644,7 +691,7 @@
 
   function learnHTML() {
     const scr = L.lesson.learn[L.i];
-    const parts = splitSay(scr.t);
+    const parts = sayParts(scr.t);
     return `<div class="task"><p class="step">מבינים · ${L.i + 1} מתוך ${L.lesson.learn.length}</p>
       <h1 tabindex="-1" data-focus>${rich(parts.title)}</h1>
       ${parts.body ? `<p class="body">${rich(parts.body)}</p>` : ''}
@@ -674,11 +721,12 @@
       if (rest === '.') rest = '';
       head = `<p class="lead">${rich(lead)}</p><h1 style="font-size:var(--t5);line-height:1;margin-top:var(--s1)" tabindex="-1" data-focus>${esc(he)}</h1>${rest ? `<p class="body" style="margin-top:var(--s1)">${rich(rest)}</p>` : ''}`;
     } else {
-      head = `<h1 tabindex="-1" data-focus>${rich(t.p)}</h1>`;
+      const parts = sayParts(t.p);
+      head = `<h1 tabindex="-1" data-focus>${rich(parts.title)}</h1>${parts.body ? `<p class="body">${rich(parts.body)}</p>` : ''}`;
     }
     const dots = t.mode === 'one' ? '' : `<div class="dots" role="progressbar" aria-label="צלילים שנוגנו" aria-valuenow="0" aria-valuemax="${notes.length}">${notes.map(() => '<i></i>').join('')}</div><p class="dotsl">0 מתוך ${notes.length} צלילים</p>`;
     return `<div class="task"><p class="step">מנסים · ${L.i + 1} מתוך ${L.lesson.try.length}</p>${head}${dots}<div class="k-kb-host"></div><p class="k-fb" role="status" aria-live="polite"></p></div>
-      <div class="foot"><button type="button" class="ghost" data-act="back">${SVG.arrowR}הקודם</button><button type="button" class="quiet" data-act="next">דלגו</button></div>`;
+      ${tryFoot(false)}`;
   }
   function mountTry(stage) {
     const t = tryTask();
@@ -697,8 +745,10 @@
       if (M.keyName(a).white) hl[a] = 'start';
       if (M.keyName(b).white && b !== a) hl[b] = 'end';
     }
+    const span = targets.map((x) => x.name);
+    if (t.mark) span.push(t.mark);
     const kb = keyboard({
-      range: t.range || 'C4 C5', hl,
+      range: M.expandTryRange(t.range, span), hl,
       onTap(m, el) {
         if (audio()) audio().note(m);
         if (finished) return;
@@ -752,9 +802,19 @@
       const praise = t.chord ? `מעולה! בניתם {${t.chord}}.` : t.mode === 'seq' ? 'מעולה! ניגנתם את כל הצלילים.' : 'מעולה!';
       fb.className = 'k-fb good';
       fb.innerHTML = rich(praise);
+      const foot = stage.querySelector('.foot');
+      if (foot) {
+        foot.outerHTML = tryFoot(true, 'הבא');
+        const neu = stage.querySelector('.foot');
+        neu.querySelectorAll('[data-act="next"]').forEach((b) => { b.onclick = nextStep; });
+        neu.querySelectorAll('[data-act="back"]').forEach((b) => { b.onclick = prevStep; });
+      }
     }
     const host = stage.querySelector('.k-kb-host');
     host.appendChild(kb);
+    const show = targets.map((x) => x.midi);
+    if (t.mark) show.push(M.midi(t.mark));
+    requestAnimationFrame(() => kb.reveal(show));
     if (t.mode === 'seq' && targets.length) {
       const letter = M.keyName(targets[0].midi).letter;
       host.insertAdjacentHTML('afterend', tryLegend(letter));
@@ -942,5 +1002,5 @@
     if (document.readyState === 'complete') run(); else window.addEventListener('load', run, { once: true });
   }
 
-  KU._test = { rich, prettyTok };
+  KU._test = { rich, prettyTok, sayParts, tryFoot, afterTry };
 })();

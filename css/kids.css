@@ -212,7 +212,8 @@ body.c-path #screen-home {
 .foot .quiet { flex: 1; }
 
 /* keyboard: flush, LTR, black keys 0 0 4px 4px */
-.c-kb { position: relative; height: 184px; margin-top: var(--s5); margin-inline: calc(-1 * var(--s4)); border-radius: 0 0 var(--r) var(--r); overflow: hidden; direction: ltr; }
+.c-kb { position: relative; height: 184px; margin-top: var(--s5); margin-inline: calc(-1 * var(--s4)); border-radius: 0 0 var(--r) var(--r); overflow-x: auto; overflow-y: hidden; direction: ltr; }
+.c-kb .kb-bed { position: relative; height: 100%; width: 100%; }
 .c-kb .whites { display: flex; height: 100%; }
 .c-kb .wk { flex: 1; position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: var(--s3); min-width: 0; min-height: 44px; background: none; border: 0; color: var(--ink); font: inherit; cursor: pointer; }
 .c-kb.is-fig .wk { cursor: default; }

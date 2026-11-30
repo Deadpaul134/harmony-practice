@@ -1175,6 +1175,126 @@ check('II-V-I titles keep the symbol run LTR and Hebrew outside it', () => {
   assert.ok(braced.includes('<bdi class="mt" dir="ltr">'), braced);
 });
 
+check('try foot becomes הבא after complete, and headings split only explanations', () => {
+  const vm = require('vm');
+  const context = vm.createContext({
+    console,
+    setTimeout,
+    document: {
+      addEventListener() {},
+      getElementById() { return null; },
+      readyState: 'loading',
+      body: { classList: { contains() { return false; } } },
+    },
+    location: { hash: '', pathname: '/', search: '' },
+    history: { replaceState() {} },
+    localStorage: { getItem() { return null; } },
+  });
+  context.window = context;
+  context.window.HP = { kidsMusic: M, kidsLessons: { WORLDS, LESSONS }, kidsCore: K };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  const { sayParts, tryFoot, afterTry } = context.HPKids._test;
+  const done = tryFoot(true, 'הבא');
+  const skip = tryFoot(false);
+  assert.ok(done.includes('>הבא'), done);
+  assert.ok(done.includes('class="big"'), done);
+  assert.ok(!done.includes('דלגו'), done);
+  assert.ok(!done.includes('לסיום'), done);
+  assert.ok(skip.includes('דלגו'), skip);
+  assert.ok(!skip.includes('class="big"'), skip);
+  const modes = new Set();
+  ['L08', 'L13', 'L14', 'L31', 'L15', 'L16', 'L19', 'L20', 'L21'].forEach((id) => {
+    const lesson = byId(id);
+    lesson.try.forEach((t, i) => {
+      modes.add(t.modeOf ? 'modeOf' : t.mode);
+      const adv = afterTry(i, lesson.try.length);
+      if (i === lesson.try.length - 1) assert.strictEqual(adv, 'quiz', id + ' last try goes to quiz');
+      else assert.strictEqual(adv, 'try', id + ' try ' + i);
+    });
+  });
+  assert.deepStrictEqual([...modes].sort(), ['modeOf', 'one', 'seq', 'set']);
+  const pairs = [
+    ['L13', 'learn', 1, 'אפשר להוסיף תבלין:', 'צליל נוסף מעל האוקטבה. זה נקרא *טנשן*.'],
+    ['L15', 'learn', 1, '*טוניקה* {T}:', 'הבית. רגוע ונעים. אלה {I}, {III} ו־{VI}.'],
+    ['L15', 'learn', 2, '*סאב־דומיננטה* {SD}:', 'יוצאים לטייל. אלה {II} ו־{IV}.'],
+    ['L15', 'learn', 3, '*דומיננטה* {D}:', 'מתגעגעים ורוצים הביתה! אלה {V} ו־{VII}.'],
+    ['L20', 'learn', 1, 'טריק 1:', 'מנגנים את צלילי האקורד אחד אחרי השני, כמו לטפס בבניין. זה נקרא *ארפג׳*.'],
+    ['L20', 'learn', 2, 'טריק 2:', 'מגיעים לצליל של האקורד מחצי טון מתחתיו, כמו קפיצה קטנה למדרגה. זה נקרא *צליל גישה*.'],
+    ['L20', 'learn', 3, 'טריק 3:', 'נוחתים על תבלין, 9 או 13. מעל {Cmaj7} אלה {D} ו־{A}.'],
+    ['L21', 'learn', 1, 'הכלל הפשוט:', 'בוחרים אקורד שצליל המלודיה נמצא בתוכו, כמו מכסה שמתאים לסיר.'],
+    ['L21', 'learn', 4, 'טיפ:', 'בסוף המשפט חוזרים הביתה, אל {Cmaj7}.'],
+    ['L08', 'try', 0, 'נגנו את המודוס הדורי:', 'כל הקלידים הלבנים מ־{D} עד {D}.'],
+    ['L13', 'try', 0, 'הוסיפו תבלין ל־{C}:', 'לחצו {C E G}, ואז את ה־9 שלו: ה־{D} הגבוה.'],
+    ['L13', 'try', 1, 'מצאו את ה־9 של {G}:', 'הצליל השני בסולם, אחרי {G}.'],
+    ['L14', 'try', 1, 'בנו את {V7}:', 'מ־{G}, רק קלידים לבנים.'],
+    ['L16', 'try', 2, 'וסוף טוב: {Cmaj7}.', 'בסוף תשמעו את כל המשפט.'],
+    ['L19', 'try', 0, 'לחצו על צליל המנע של {Cmaj7}:', 'חצי טון מעל {E}.'],
+    ['L19', 'try', 1, 'עכשיו התבלין הטוב, 9:', 'צעד גדול מעל {C}.'],
+    ['L19', 'try', 2, 'לחצו על צליל המנע של {G7}:', 'חצי טון מעל {B}.'],
+    ['L20', 'try', 0, 'נגנו ארפג׳ של {Cmaj7}:', '{C}, {E}, {G}, {B}, לפי הסדר.'],
+    ['L20', 'try', 2, 'מצאו את 9 של {G7}:', 'צעד גדול מעל {G}.'],
+    ['L20', 'try', 3, 'נחתו על 13 של {Cmaj7}:', 'הצליל השישי מ־{C}.'],
+    ['L21', 'try', 0, 'הצליל במלודיה הוא {A}.', 'בנו את {D-7}, שיש בו {A}.'],
+    ['L21', 'try', 1, 'הצליל במלודיה הוא {B}.', 'בנו את {G7}: {G}, {B}, {D}, {F}.'],
+    ['L21', 'try', 2, 'הצליל במלודיה הוא {C}.', 'בנו את {A-7}, שיש בו {C}.'],
+  ];
+  pairs.forEach(([id, kind, i, title, body]) => {
+    const src = byId(id)[kind][i][kind === 'learn' ? 't' : 'p'];
+    const got = sayParts(src);
+    assert.strictEqual(got.title, title, id + ' ' + kind + ' ' + i + ' title');
+    assert.strictEqual(got.body, body, id + ' ' + kind + ' ' + i + ' body');
+  });
+  const whole = [
+    ['L13', 'learn', 0],
+    ['L14', 'learn', 1],
+    ['L14', 'try', 0],
+    ['L15', 'learn', 4],
+    ['L15', 'try', 0],
+    ['L15', 'try', 1],
+    ['L16', 'learn', 0],
+    ['L19', 'learn', 4],
+    ['L20', 'try', 1],
+    ['L21', 'learn', 2],
+  ];
+  whole.forEach(([id, kind, i]) => {
+    const src = byId(id)[kind][i][kind === 'learn' ? 't' : 'p'];
+    const got = sayParts(src);
+    if (src.includes(':')) assert.ok(got.title.includes(':'), id + ' colon stays on the h1: ' + got.title);
+  });
+  assert.ok(sayParts(byId('L14').try[0].p).title.includes('{II-7}'));
+  assert.strictEqual(sayParts(byId('L15').try[0].p).body, '');
+  assert.strictEqual(sayParts(byId('L20').try[1].p).body, '');
+});
+
+check('on-path try pianos span at least two octaves around the notes', () => {
+  const ON = ['L08', 'L13', 'L14', 'L31', 'L15', 'L16', 'L19', 'L20', 'L21'];
+  ON.forEach((id) => {
+    byId(id).try.forEach((t, i) => {
+      const notes = t.target.split(/\s+/).concat(t.mark ? [t.mark] : []);
+      const range = M.expandTryRange(t.range, notes);
+      const [a, b] = range.split(' ');
+      const whites = M.whiteRange(a, b);
+      assert.ok(whites.length >= 15, id + ' try ' + (i + 1) + ' ' + range + ' has ' + whites.length);
+      const lo = M.midi(a), hi = M.midi(b);
+      notes.forEach((n) => {
+        const m = M.midi(n);
+        assert.ok(m >= lo && m <= hi, id + ' ' + n + ' inside ' + range);
+      });
+      if (t.range) {
+        const [oa, ob] = t.range.split(/\s+/);
+        if (M.whiteRange(oa, ob).length >= 15) {
+          assert.ok(whites.length >= M.whiteRange(oa, ob).length, id + ' not shrunk');
+        }
+      }
+    });
+  });
+  const g = M.expandTryRange('G3 G4', M.notes(byId('L31').try[1].target).map((n) => n.name));
+  assert.ok(M.midi(g.split(' ')[0]) <= M.midi('G3'), 'L31 try 2 still includes G3: ' + g);
+  const wide = M.expandTryRange('C3 C5', ['E4']);
+  assert.ok(M.whiteRange(wide.split(' ')[0], wide.split(' ')[1]).length >= 15);
+  assert.ok(M.midi(wide.split(' ')[0]) <= M.midi('C3') && M.midi(wide.split(' ')[1]) >= M.midi('C5'), wide);
+});
+
 check('home sheet lists every world; map next card CSS stays global', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'kids.css'), 'utf8');

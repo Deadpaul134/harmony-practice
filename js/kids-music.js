@@ -420,6 +420,37 @@
     return [];
   };
 
+  /* Widen a try keyboard around its notes until it has at least two octaves
+     (15 white keys). A range that is already that wide is not shrunk. */
+  M.expandTryRange = function (range, notes) {
+    const parts = String(range || 'C4 C5').trim().split(/\s+/);
+    let lo = M.midi(parts[0]), hi = M.midi(parts[1]);
+    (notes || []).forEach(function (n) {
+      if (!n) return;
+      const m = M.midi(n);
+      if (m < lo) lo = m;
+      if (m > hi) hi = m;
+    });
+    function whiteDown(m) { while (!M.keyName(m).white) m--; return m; }
+    function whiteUp(m) { while (!M.keyName(m).white) m++; return m; }
+    function name(m) { return M.keyName(m).letter + (Math.floor(m / 12) - 1); }
+    function shift(m, whites) {
+      const step = whites > 0 ? 1 : -1;
+      let left = Math.abs(whites);
+      while (left) { m += step; if (M.keyName(m).white) left--; }
+      return m;
+    }
+    lo = whiteDown(lo);
+    hi = whiteUp(hi);
+    const n = M.whiteRange(name(lo), name(hi)).length;
+    if (n >= 15) return name(lo) + ' ' + name(hi);
+    const extra = 15 - n;
+    const down = Math.floor(extra / 2);
+    lo = shift(lo, -down);
+    hi = shift(hi, extra - down);
+    return name(lo) + ' ' + name(hi);
+  };
+
   /* white keys between two white notes, inclusive, as note names */
   M.whiteRange = function (from, to) {
     const a = M.note(from), b = M.note(to), out = [];
