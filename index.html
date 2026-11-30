@@ -832,7 +832,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   <main class="lb">
     <div class="task">
       <h1 id="homeTitle">תרגילים למתקדמים</h1>
-      <p class="body" id="homeLead">כמה דקות של הרמוניה — מרווחים, מודוסים ודרגות.</p>
+      <p class="body" id="homeLead">כמה דקות של הרמוניה — מרווחים, מודוסים, דרגות, אקורדים ותפקידים.</p>
       <p class="lbl" id="homeGoalMeta"></p>
       <div class="ia-list" id="homeTopics"></div>
     </div>
@@ -975,6 +975,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
 <script src="js/sync-math.js"></script>
 <script src="js/piano-sampler.js"></script>
 <script src="js/game-audio.js"></script>
+<script src="js/kids-music.js"></script>
 <script>
 (() => {
   // ---------- music core ----------
@@ -1106,6 +1107,394 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   const taskWhat = (root, d) =>
     `בסולם ${N(root)} מז׳ור, מהו הצליל שנמצא בדרגה ${D(d)} (${DEG_HE[d]})?`;
 
+  // Major-key drills. Chord spelling, functions, avoid notes and tensions come from HP.kidsMusic
+  // (book pp. 25–38, 115, 117). kids-music.js is loaded before this script.
+  const music = () => {
+    const hp = (typeof window !== 'undefined' && window.HP) || globalThis.HP;
+    if (!hp || !hp.kidsMusic) throw new Error('kidsMusic missing');
+    return hp.kidsMusic;
+  };
+  const prettySym = (sym) => String(sym)
+    .replace(/([A-G])bb/g, '$1♭♭')
+    .replace(/([A-G])b/g, '$1♭')
+    .replace(/([A-G])#/g, '$1♯')
+    .replace(/b/g, '♭')
+    .replace(/#/g, '♯');
+  const LTR = (text) => `<bdi class="tok" dir="ltr">${text}</bdi>`;
+  const SYM = (sym) => LTR(prettySym(sym));
+  const ROM = (roman) => LTR(prettySym(roman));
+  const toneHTML = (name) => {
+    const n = parse(music().bare(name));
+    return N(n) + sounds(n);
+  };
+  const chainHTML = (syms) => `<span dir="ltr">${syms.map(prettySym).join(' → ')}</span>`;
+  // Chord symbols sit on their own LTR line. Hebrew stays in a separate block,
+  // so a wrapped RTL line cannot reorder the symbol into the wrong clause.
+  const F = (text) => `<div class="formula">${text}</div>`;
+  const T = (html) => `<span class="task">${html}</span>`;
+  const shown = (html) => `<span style="display:block" dir="ltr">${html}</span>`;
+  const said = (html) => `<span style="display:block">${html}</span>`;
+  const shuffle = (a) => {
+    const b = a.slice();
+    for (let i = b.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = b[i]; b[i] = b[j]; b[j] = t;
+    }
+    return b;
+  };
+  const FN_HE = {
+    T: 'טוניקה (בית)',
+    SD: 'סאב־דומיננטה (טיול)',
+    D: 'דומיננטה (דרך הביתה)',
+  };
+  const FN_ORDER = ['T', 'SD', 'D'];
+  const SLOT_ROMAN = ['II-7', 'V7', 'Imaj7'];
+  const SLOT_HE = ['טיול', 'דרך הביתה', 'בית'];
+  const pcsOf = (sym) => [...new Set(music().chordNotes(sym).map((n) => music().pcOf(n)))].sort((a, b) => a - b);
+  const modeChoices = (he) => {
+    const others = shuffle(music().MODE_HE.filter((h) => h !== he)).slice(0, 2);
+    return shuffle([he].concat(others).map((h) => ({ label: h, value: h })));
+  };
+  const symChoices = (syms) => shuffle(syms.map((s) => ({ label: SYM(s), value: s })));
+
+  function qDgBuild(key, degree) {
+    const d = music().diatonicSevenths(key)[degree - 1];
+    const pcs = pcsOf(d.sym);
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.roman))}${T('בסולם מז׳ור. בנו את ארבעת צלילי האקורד.')}`,
+      kind: 'keys', need: pcs.length, correct: pcs,
+      fact: { id: 'dg-build', key, degree, roman: d.roman, sym: d.sym },
+      explain: () => shown(music().chordNotes(d.sym).map(toneHTML).join('  ')) + said('צלילי האקורד.'),
+    };
+  }
+  function qDgModeName(key, degree) {
+    const row = music().modeRows(key)[degree - 1];
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(row.sym))}${T('מה המודוס של האקורד בסולם המז׳ור?')}`,
+      kind: 'choice', choices: modeChoices(row.he), correct: row.he,
+      fact: { id: 'dg-mode', ask: 'name', key, degree, sym: row.sym, he: row.he },
+      explain: () => said('המודוס הוא ' + row.he + '.'),
+    };
+  }
+  function qDgModePlay(key, degree) {
+    const row = music().modeRows(key)[degree - 1];
+    const notes = music().modeScale(key, degree).slice(0, 7);
+    const pcs = [...new Set(notes.map((n) => music().pcOf(n)))].sort((a, b) => a - b);
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(row.sym))}${T('נגנו את שבעת צלילי המודוס.')}`,
+      kind: 'keys', need: pcs.length, correct: pcs,
+      fact: { id: 'dg-mode', ask: 'play', key, degree, sym: row.sym, he: row.he },
+      explain: () => said(row.he + '.') + shown(notes.map(toneHTML).join('  ')),
+    };
+  }
+  function qDgModeBare(key, degree) {
+    const row = music().modeRows(key)[degree - 1];
+    return {
+      prompt: `${F(prettySym(row.sym))}${T('מה המודוס במז׳ור?')}${T('בלי שם הסולם. יש מודוס אחד לאקורד כזה.')}`,
+      kind: 'choice', choices: modeChoices(row.he), correct: row.he,
+      fact: { id: 'dg-mode', ask: 'bare', key, degree, sym: row.sym, he: row.he },
+      explain: () => said('המודוס הוא ' + row.he + '.') + shown(prettySym(row.roman) + '  ·  ' + prettySym(key)),
+    };
+  }
+  function qFn251Gap(key) {
+    const prog = music().iiVI(key);
+    const dia = music().diatonicSevenths(key).map((d) => d.sym);
+    const wrong = shuffle(dia.filter((s) => s !== prog[1])).slice(0, 2);
+    const head = Math.random() < 0.5 ? 'מה חסר?' : 'מה האקורד האמצעי?';
+    const prompt = `${T(head)}${F(prettySym(prog[0]) + '  →  ?  →  ' + prettySym(prog[2]))}`;
+    return {
+      prompt, kind: 'choice',
+      choices: symChoices([prog[1]].concat(wrong)),
+      correct: prog[1],
+      fact: { id: 'fn-251', ask: 'gap', key, sym: prog[1], prog },
+      explain: () => shown(prog.map(prettySym).join('  →  ')) + said('טיול, דרך הביתה, בית. האמצעי הוא דרך הביתה.'),
+    };
+  }
+  function qFn251Build(key, slot) {
+    const prog = music().iiVI(key);
+    const pcs = pcsOf(prog[slot]);
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(SLOT_ROMAN[slot]))}${T('בנו את האקורד. ' + SLOT_HE[slot] + '.')}`,
+      kind: 'keys', need: pcs.length, correct: pcs,
+      fact: { id: 'fn-251', ask: 'build', key, slot, sym: prog[slot], prog },
+      explain: () => shown(music().chordNotes(prog[slot]).map(toneHTML).join('  ')) + said('צלילי האקורד.'),
+    };
+  }
+  function qFn251Chain(key, pool, fromV) {
+    const prog = music().iiVI(key);
+    const others = shuffle(pool.filter((k) => music().iiVI(k).join(' ') !== prog.join(' '))).slice(0, 2);
+    const prompt = fromV
+      ? `${F(prettySym(prog[1]))}${T('זה הדומיננטה. מה המהלך כולו?')}`
+      : `${F(prettySym(key))}${T('מה המהלך בסולם הזה? טיול, דרך הביתה, בית.')}`;
+    return {
+      prompt, kind: 'choice',
+      choices: shuffle([key].concat(others).map((k) => {
+        const p = music().iiVI(k);
+        return { label: chainHTML(p), value: p.join(' ') };
+      })),
+      correct: prog.join(' '),
+      fact: { id: 'fn-251', ask: fromV ? 'chain-v' : 'chain', key, prog },
+      explain: () => shown(prog.map(prettySym).join('  →  ')) + said('טיול, דרך הביתה, בית.'),
+    };
+  }
+  function qFn251Tonic(key) {
+    const prog = music().iiVI(key);
+    return {
+      prompt: `${F(prettySym(prog[1]))}${T('האקורד הוא הדומיננטה. לחצו על הטוניקה.')}`,
+      kind: 'key', correct: music().pcOf(key),
+      fact: { id: 'fn-251', ask: 'tonic', key, sym: prog[1], prog },
+      explain: () => shown(prog.map(prettySym).join('  →  ')) + said('המהלך חוזר הביתה.'),
+    };
+  }
+  function qFn251FromHome(key, slot) {
+    const prog = music().iiVI(key);
+    const pcs = pcsOf(prog[slot]);
+    return {
+      prompt: `${F(prettySym(prog[2]) + '  ·  ' + prettySym(SLOT_ROMAN[slot]))}${T('הבית נתון. בנו את האקורד: ' + SLOT_HE[slot] + '.')}`,
+      kind: 'keys', need: pcs.length, correct: pcs,
+      fact: { id: 'fn-251', ask: 'from-home', key, slot, sym: prog[slot], prog },
+      explain: () => shown(prog.map(prettySym).join('  →  ')) + said('טיול, דרך הביתה, בית.'),
+    };
+  }
+  function qFnRoleRoman(degree) {
+    const d = music().diatonicSevenths('C')[degree - 1];
+    const fn = music().functionOf(d.roman);
+    return {
+      prompt: `${F(prettySym(d.roman))}${T('מה התפקיד בסולם מז׳ורי?')}`,
+      kind: 'choice',
+      choices: FN_ORDER.map((f) => ({ label: FN_HE[f], value: f })),
+      correct: fn,
+      fact: { id: 'fn-role', ask: 'roman', degree, roman: d.roman },
+      explain: () => said(FN_HE[fn] + '.'),
+    };
+  }
+  function qFnRoleChord(key, degree) {
+    const d = music().diatonicSevenths(key)[degree - 1];
+    const fn = music().functionOf(d.roman);
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.sym))}${T('מה התפקיד של האקורד בסולם?')}`,
+      kind: 'choice',
+      choices: FN_ORDER.map((f) => ({ label: FN_HE[f], value: f })),
+      correct: fn,
+      fact: { id: 'fn-role', ask: 'chord', key, degree, sym: d.sym, roman: d.roman },
+      explain: () => shown(prettySym(d.roman)) + said(FN_HE[fn] + '.'),
+    };
+  }
+  function qFnRoleMark(fn) {
+    const dia = music().diatonicSevenths('C');
+    const hit = dia.filter((d) => music().functionOf(d.roman) === fn);
+    return {
+      prompt: `${T('סמנו את כל הדרגות של ' + FN_HE[fn] + '.')}`,
+      kind: 'multi',
+      choices: dia.map((d) => ({ label: ROM(d.roman), value: d.roman })),
+      correct: hit.map((d) => d.roman),
+      fact: { id: 'fn-role', ask: 'mark', fn },
+      explain: () => said(FN_HE[fn] + '.') + shown(hit.map((d) => prettySym(d.roman)).join('  ')),
+    };
+  }
+  function qFnRoleCan(sym, keys) {
+    const roles = [];
+    keys.forEach((key) => {
+      music().diatonicSevenths(key).forEach((d) => {
+        if (d.sym === sym) roles.push({ key, roman: d.roman, fn: music().functionOf(d.roman), degree: d.degree });
+      });
+    });
+    const fns = [...new Set(roles.map((r) => r.fn))];
+    return {
+      prompt: `${F(prettySym(sym))}${T('באיזה תפקיד יכול לשמש האקורד במז׳ור?')}${T('סמנו את כל התפקידים האפשריים.')}`,
+      kind: 'multi',
+      choices: FN_ORDER.map((f) => ({ label: FN_HE[f], value: f })),
+      correct: fns,
+      fact: { id: 'fn-role', ask: 'can', sym, roles },
+      explain: () => roles.map((r) => shown(prettySym(r.roman) + '  ·  ' + prettySym(r.key)) + said(FN_HE[r.fn] + '.')).join(''),
+    };
+  }
+  function qAvPress(key, degree) {
+    const d = music().diatonicSevenths(key)[degree - 1];
+    const notes = music().avoidNotes(d.sym, key);
+    const pcs = [...new Set(notes.map((n) => music().pcOf(n)))].sort((a, b) => a - b);
+    const prompt = `${F(prettySym(key) + '  ·  ' + prettySym(d.sym))}${T(pcs.length === 1 ? 'מהו צליל המנע?' : 'לחצו על צליל מנע.')}`;
+    return {
+      prompt, kind: 'key', correct: pcs,
+      fact: { id: 'av-find', ask: 'press', key, degree, sym: d.sym, notes },
+      explain: () => {
+        const allHalf = notes.every((n) => music().halfStepAboveChordTone(n, d.sym));
+        const why = allHalf
+          ? (notes.length > 1 ? 'כל אחד יושב חצי טון מעל צליל של האקורד.' : 'הוא יושב חצי טון מעל צליל של האקורד.')
+          : 'לפי טבלת המז׳ור הצליל הזה אינו טנשן זמין.';
+        return shown(notes.map(toneHTML).join('  ')) + said(why);
+      },
+    };
+  }
+  function qAvClash(key, degree, note, clash) {
+    const d = music().diatonicSevenths(key)[degree - 1];
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.sym) + '  +  ' + prettySym(music().bare(note)))}${T('הצליל הנוסף — מתנגש או מתוק?')}`,
+      kind: 'choice',
+      choices: [
+        { label: 'מתנגש: צליל מנע', value: 'avoid' },
+        { label: 'מתוק: תבלין טוב', value: 'sweet' },
+      ],
+      correct: clash ? 'avoid' : 'sweet',
+      fact: { id: 'av-find', ask: 'clash', key, degree, sym: d.sym, note, clash },
+      explain: () => {
+        if (clash) return said('צליל מנע.');
+        const hit = music().tensions(d.sym, key).find((t) => t.note === note);
+        return shown(prettySym(hit.num)) + said('טנשן זמין.');
+      },
+    };
+  }
+  function qAvEleven(key, degree) {
+    const d = music().diatonicSevenths(key)[degree - 1];
+    const note = music().above(music().bare(d.tones[0]), 3, 5);
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.sym) + '  ·  11')}${T('ה־11 הטבעית — מתנגש או מתוק?')}`,
+      kind: 'choice',
+      choices: [
+        { label: 'מתנגש: צליל מנע', value: 'avoid' },
+        { label: 'מתוק: תבלין טוב', value: 'sweet' },
+      ],
+      correct: 'avoid',
+      fact: { id: 'av-find', ask: 'eleven', key, degree, sym: d.sym, note, clash: true },
+      explain: () => shown(prettySym(note)) + said('ה־11 הטבעית היא צליל מנע.'),
+    };
+  }
+  function qTnKey(key, degree, num, rootOnly) {
+    const d = music().diatonicSevenths(key)[degree - 1];
+    const hit = music().tensions(d.sym, key).find((t) => t.num === num);
+    if (!hit) throw new Error('tension ' + num + ' missing on ' + d.sym + ' in ' + key);
+    const root = music().bare(d.tones[0]);
+    const prompt = rootOnly
+      ? `${F('9  ·  ' + prettySym(root))}${T('מה הטנשן?')}`
+      : `${F(prettySym(key) + '  ·  ' + prettySym(d.sym) + '  ·  ' + prettySym(num))}${T('מה הטנשן של האקורד?')}`;
+    return {
+      prompt, kind: 'key', correct: music().pcOf(hit.note),
+      fact: { id: 'tn-what', ask: 'key', key, degree, sym: d.sym, num, note: hit.note },
+      explain: () => shown(prettySym(hit.note)) + said('טנשן הוא 2, 4 או 6, אוקטבה למעלה.'),
+    };
+  }
+  function qTnAdd(key, degree, num) {
+    const d = music().diatonicSevenths(key)[degree - 1];
+    const hit = music().tensions(d.sym, key).find((t) => t.num === num);
+    if (!hit) throw new Error('tension ' + num + ' missing on ' + d.sym + ' in ' + key);
+    const pcs = [...new Set(pcsOf(d.sym).concat([music().pcOf(hit.note)]))].sort((a, b) => a - b);
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.sym) + '  +  ' + prettySym(num))}${T('בנו את האקורד והוסיפו את הטנשן.')}`,
+      kind: 'keys', need: pcs.length, correct: pcs,
+      fact: { id: 'tn-what', ask: 'add', key, degree, sym: d.sym, num, note: hit.note },
+      explain: () => shown(music().chordNotes(d.sym).concat([hit.note]).map(toneHTML).join('  ')) + said('האקורד והטנשן.'),
+    };
+  }
+  function qDgRoman(key, degree) {
+    const dia = music().diatonicSevenths(key);
+    const d = dia[degree - 1];
+    const wrong = shuffle(dia.filter((x) => x.roman !== d.roman)).slice(0, 3);
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.sym))}${T('מה המספר הרומי בסולם?')}`,
+      kind: 'choice',
+      choices: shuffle([d].concat(wrong).map((x) => ({ label: ROM(x.roman), value: x.roman }))),
+      correct: d.roman,
+      fact: { id: 'dg-name', ask: 'roman', key, degree, sym: d.sym, roman: d.roman },
+      explain: () => shown(prettySym(d.roman)) + said('זה המספר הרומי.'),
+    };
+  }
+  function qDgWhichKey(key, degree, press) {
+    const d = music().diatonicSevenths(key)[degree - 1];
+    const prompt = `${F(prettySym(d.sym) + '  =  ' + prettySym(d.roman))}${T(press ? 'באיזה סולם? לחצו על הטוניקה.' : 'באיזה סולם?')}`;
+    if (press) {
+      return {
+        prompt, kind: 'key', correct: music().pcOf(key),
+        fact: { id: 'dg-name', ask: 'press', key, degree, sym: d.sym, roman: d.roman },
+        explain: () => shown(prettySym(key)) + said('זה הסולם.'),
+      };
+    }
+    const wrong = shuffle(KEYS[1].filter((k) => k !== key)).slice(0, 3);
+    return {
+      prompt, kind: 'choice',
+      choices: shuffle([key].concat(wrong).map((k) => ({ label: SYM(k), value: k }))),
+      correct: key,
+      fact: { id: 'dg-name', ask: 'which', key, degree, sym: d.sym, roman: d.roman },
+      explain: () => shown(prettySym(key)) + said('זה הסולם.'),
+    };
+  }
+  function qDgMulti(sym, keys) {
+    const roles = [];
+    keys.forEach((key) => {
+      music().diatonicSevenths(key).forEach((d) => {
+        if (d.sym === sym) roles.push({ key, roman: d.roman, degree: d.degree });
+      });
+    });
+    const trueIds = new Set(roles.map((r) => r.roman + '@' + r.key));
+    const romans = ['Imaj7', 'II-7', 'III-7', 'IVmaj7', 'V7', 'VI-7', 'VII-7b5'];
+    const fakes = [];
+    keys.forEach((key) => {
+      romans.forEach((roman) => {
+        const id = roman + '@' + key;
+        if (!trueIds.has(id)) fakes.push({ roman, key, id });
+      });
+    });
+    const picked = shuffle(fakes).slice(0, 3);
+    const choices = shuffle(roles.map((r) => ({
+      label: `<span dir="ltr">${prettySym(r.roman)} · ${prettySym(r.key)}</span>`,
+      value: r.roman + '@' + r.key,
+    })).concat(picked.map((f) => ({
+      label: `<span dir="ltr">${prettySym(f.roman)} · ${prettySym(f.key)}</span>`,
+      value: f.id,
+    }))));
+    return {
+      prompt: `${F(prettySym(sym))}${T('סמנו כל זוג נכון: דרגה · סולם.')}`,
+      kind: 'multi', choices, correct: roles.map((r) => r.roman + '@' + r.key),
+      fact: { id: 'dg-name', ask: 'multi', sym, roles },
+      explain: () => roles.map((r) => shown(prettySym(r.roman) + ' · ' + prettySym(r.key))).join(''),
+    };
+  }
+  function holdingSyms(note, key) {
+    return music().chordsWithNote(note, key).map((d) => d.sym);
+  }
+  function qHmOne(key, note) {
+    const all = music().diatonicSevenths(key).map((d) => d.sym);
+    const has = holdingSyms(note, key);
+    const good = rnd(has);
+    const bad = shuffle(all.filter((s) => has.indexOf(s) === -1)).slice(0, 2);
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(note))}${T('איזה אקורד מכיל את הצליל?')}`,
+      kind: 'choice', choices: symChoices([good].concat(bad)), correct: good,
+      fact: { id: 'hm-holds', ask: 'one', key, note, sym: good },
+      explain: () => shown(prettySym(good)) + said('האקורד מכיל את הצליל.'),
+    };
+  }
+  function qHmAll(key, note) {
+    const all = music().diatonicSevenths(key);
+    const has = holdingSyms(note, key);
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(note))}${T('סמנו את כל האקורדים שמכילים את הצליל.')}`,
+      kind: 'multi',
+      choices: all.map((d) => ({ label: SYM(d.sym), value: d.sym })),
+      correct: has,
+      fact: { id: 'hm-holds', ask: 'all', key, note },
+      explain: () => shown(has.map(prettySym).join('  ')) + said('האקורדים שמכילים את הצליל.'),
+    };
+  }
+  function qHmNot(key, note) {
+    const all = music().diatonicSevenths(key).map((d) => d.sym);
+    const has = holdingSyms(note, key);
+    const bad = rnd(all.filter((s) => has.indexOf(s) === -1));
+    const good = shuffle(has).slice(0, 2);
+    return {
+      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(note))}${T('איזה אקורד לא מכיל את הצליל?')}`,
+      kind: 'choice', choices: symChoices([bad].concat(good)), correct: bad,
+      fact: { id: 'hm-holds', ask: 'not', key, note, sym: bad },
+      explain: () => shown(prettySym(bad)) + said('האקורד הזה לא מכיל את הצליל.'),
+    };
+  }
+  const DQ = {
+    qDgBuild, qDgModeName, qDgModePlay, qDgModeBare,
+    qFn251Gap, qFn251Build, qFn251Chain, qFn251Tonic, qFn251FromHome,
+    qFnRoleRoman, qFnRoleChord, qFnRoleMark, qFnRoleCan,
+    qAvPress, qAvClash, qAvEleven, qTnKey, qTnAdd,
+    qDgRoman, qDgWhichKey, qDgMulti, qHmOne, qHmAll, qHmNot,
+  };
+
   // ---------- exercises ----------
   // kind: choice | key | keys | chain
   const EX = {
@@ -1236,6 +1625,109 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
           chroma: { x, d, root, dia },
           explain: () => `ב־${N(root)} מז׳ור הדרגה ${deg} היא ${N(dia)}. ${alt > 0 ? 'מגביהים' : 'מנמיכים'} בחצי טון ← ${D(d)} = ${N(x)}${sounds(x)}.`,
         };
+      }},
+    ]},
+    degrees: { title: 'דרגות ואקורדים', types: [
+      { id: 'dg-build', title: 'בנה את אקורד הדרגה', gen(lv) {
+        const keys = lv === 1 ? ['C'] : lv === 2 ? KEYS[1] : (Math.random() < 0.5 ? KEYS[2] : KEYS[3]);
+        const degs = lv === 1 ? [1, 2, 4, 5] : [1, 2, 3, 4, 5, 6, 7];
+        return qDgBuild(rnd(keys), rnd(degs));
+      }},
+      { id: 'dg-mode', title: 'המודוס של האקורד', gen(lv) {
+        const roll = Math.random();
+        if (lv === 1) return qDgModeName('C', rnd([1, 2, 4, 5, 6]));
+        if (lv === 2) {
+          const key = rnd(KEYS[1]), degree = rnd([1, 2, 3, 4, 5, 6, 7]);
+          return roll < 0.5 ? qDgModeName(key, degree) : qDgModePlay(key, degree);
+        }
+        const key = rnd(KEYS[2]);
+        if (roll < 0.55) return qDgModeName(key, rnd([1, 2, 3, 4, 5, 6, 7]));
+        return qDgModeBare(key, rnd([5, 7]));
+      }},
+      { id: 'dg-name', title: 'זהה דרגה וסולם', gen(lv) {
+        if (lv === 1) return qDgRoman('C', rnd([1, 2, 3, 4, 5, 6, 7]));
+        if (lv === 2) {
+          const key = rnd(KEYS[1]), degree = rnd([1, 2, 3, 4, 5, 6, 7]);
+          const roll = Math.random();
+          if (roll < 0.4) return qDgRoman(key, degree);
+          return qDgWhichKey(key, degree, roll >= 0.7);
+        }
+        const map = new Map();
+        KEYS[3].forEach((key) => {
+          music().diatonicSevenths(key).forEach((d) => {
+            if (!map.has(d.sym)) map.set(d.sym, []);
+            map.get(d.sym).push(d);
+          });
+        });
+        const from = new Set();
+        KEYS[2].forEach((key) => music().diatonicSevenths(key).forEach((d) => from.add(d.sym)));
+        const syms = [...from].filter((s) => map.get(s) && map.get(s).length >= 2);
+        return qDgMulti(rnd(syms), KEYS[3]);
+      }},
+    ]},
+    functions: { title: 'תפקידים ו־II-V-I', types: [
+      { id: 'fn-251', title: 'השלם II-V-I', gen(lv) {
+        const keys = lv === 1 ? ['C', 'F'] : lv === 2 ? KEYS[1] : KEYS[2];
+        const key = rnd(keys);
+        const roll = Math.random();
+        if (lv === 1 || roll < 0.34) return qFn251Gap(key);
+        if (lv === 2 && roll < 0.75) return qFn251Build(key, Math.floor(Math.random() * 3));
+        if (lv === 2) return qFn251Chain(key, KEYS[2], false);
+        if (roll < 0.55) return qFn251Build(key, Math.floor(Math.random() * 3));
+        if (roll < 0.75) return qFn251Chain(key, KEYS[2], true);
+        if (roll < 0.88) return qFn251Tonic(key);
+        return qFn251FromHome(key, Math.random() < 0.5 ? 0 : 1);
+      }},
+      { id: 'fn-role', title: 'תפקיד הרמוני', gen(lv) {
+        if (lv === 1) return qFnRoleRoman(rnd([1, 2, 3, 4, 5, 6, 7]));
+        if (lv === 2) {
+          if (Math.random() < 0.5) return qFnRoleMark(rnd(FN_ORDER));
+          return qFnRoleChord(rnd(KEYS[1]), rnd([1, 2, 3, 4, 5, 6, 7]));
+        }
+        const d = rnd(music().diatonicSevenths(rnd(KEYS[2])));
+        return qFnRoleCan(d.sym, KEYS[3]);
+      }},
+    ]},
+    over: { title: 'מעל אקורד', types: [
+      { id: 'av-find', title: 'צליל מנע', gen(lv) {
+        const keys = lv === 1 ? ['C'] : KEYS[1];
+        const degs = lv < 3 ? [1, 5] : (Math.random() < 0.8 ? [2, 3, 4, 6, 7] : [1, 5]);
+        const key = rnd(keys), degree = rnd(degs);
+        if (lv === 2 && (degree === 1 || degree === 5) && Math.random() < 0.34) return qAvEleven(key, degree);
+        const d = music().diatonicSevenths(key)[degree - 1];
+        const avoid = music().avoidNotes(d.sym, key);
+        const tens = music().tensions(d.sym, key);
+        if (Math.random() < 0.62 || !tens.length) return qAvPress(key, degree);
+        const clash = Math.random() < 0.5;
+        const note = clash ? rnd(avoid) : rnd(tens).note;
+        return qAvClash(key, degree, note, clash);
+      }},
+      { id: 'tn-what', title: 'טנשן של האקורד', gen(lv) {
+        let key, degree, pool;
+        if (lv === 1) {
+          key = rnd(['C', 'G', 'F']);
+          degree = rnd([1, 5]);
+          pool = ['9'];
+        } else if (lv === 2) {
+          key = rnd(KEYS[1]);
+          degree = rnd([1, 2, 5]);
+          pool = degree === 2 ? ['9', '11'] : ['9', '13'];
+        } else {
+          key = rnd(KEYS[2]);
+          degree = rnd([1, 2, 3, 4, 5, 6, 7]);
+          const d = music().diatonicSevenths(key)[degree - 1];
+          pool = music().tensions(d.sym, key).map((t) => t.num).filter((n) => n !== '#11');
+        }
+        const num = rnd(pool);
+        if (lv > 1 && Math.random() < 0.4) return qTnAdd(key, degree, num);
+        return qTnKey(key, degree, num, lv === 1 && Math.random() < 0.5);
+      }},
+      { id: 'hm-holds', title: 'איזה אקורד מכיל', gen(lv) {
+        const key = lv < 3 ? 'C' : rnd(KEYS[1]);
+        const note = rnd(music().majorScale(key + '4').slice(0, 7).map((n) => music().bare(n)));
+        if (lv === 1) return qHmOne(key, note);
+        if (lv === 2) return qHmAll(key, note);
+        return Math.random() < 0.5 ? qHmNot(key, note) : qHmAll(key, note);
       }},
     ]},
   };
@@ -1422,7 +1914,8 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         kb.setPc(p, sel.has(p));
       });
       $('answer').appendChild(kb.wrap);
-      $('answer').insertAdjacentHTML('beforeend', '<p class="hint">בחר 7 צלילים (מכל אוקטבה) ולחץ "בדוק". לחיצה נוספת על אותו צליל מבטלת.</p>');
+      const nPick = q.need != null ? q.need : new Set(q.correct).size;
+      $('answer').insertAdjacentHTML('beforeend', `<p class="hint">בחר ${nPick} צלילים (מכל אוקטבה) ולחץ "בדוק". לחיצה נוספת על אותו צליל מבטלת.</p>`);
       $('actions').innerHTML = `<button class="btn" id="check">בדוק</button>`;
       $('check').onclick = () => {
         if (done) return;
@@ -1502,7 +1995,6 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   if (window.HPGame) HPGame.init();
 })();
 </script>
-<script src="js/kids-music.js"></script>
 <script src="js/kids-lessons.js"></script>
 <script src="js/kids-core.js"></script>
 <script src="js/kids-ui.js"></script>
