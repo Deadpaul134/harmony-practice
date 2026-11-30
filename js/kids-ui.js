@@ -166,7 +166,13 @@
     el.place = (midis) => {
       if (opts.fig) return;
       const view = el.clientWidth;
-      if (!view) return;
+      if (!view) {
+        if (!el._wait && typeof requestAnimationFrame === 'function') {
+          el._wait = true;
+          requestAnimationFrame(() => { el._wait = false; el.place(midis); });
+        }
+        return;
+      }
       const bed = el.querySelector('.kb-bed');
       const keys = bed.querySelectorAll('.wk');
       const bkw = parseFloat(getComputedStyle(el).getPropertyValue('--bkw')) || 26;

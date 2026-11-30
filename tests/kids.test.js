@@ -1395,6 +1395,11 @@ check('shell bar, history back, and the settings screen', () => {
   assert.ok(html.includes('>תרגול</span>'), 'practice label');
   assert.ok(html.includes('>התקדמות</span>'), 'progress label');
   assert.ok(html.includes('href="#settings"'), 'gear opens the settings hash');
+  assert.ok(html.includes('<h1>הגדרות</h1>'), 'settings heading');
+  const gui = fs.readFileSync(path.join(__dirname, '..', 'js', 'game-ui.js'), 'utf8');
+  assert.ok(gui.includes("name === 'drills' || name === 'settings'"), 'progress keeps the page margin');
+  assert.ok(!gui.includes('name === \'progress\' || name === \'settings\' || name === \'summary\''));
+  assert.ok(css.includes('.shell-top,\n  #kidsHome.home .count'), 'desktop top bar and count share the column');
   assert.ok(css.includes('height: 66px'), 'bar is 66px');
   assert.ok(css.includes('body.shell-off .shell-nav'), 'bar can leave the screen');
   assert.ok(css.includes('button, input, select, textarea { font-family: inherit; }'), 'controls inherit the Hebrew face');
@@ -1433,7 +1438,6 @@ check('shell bar, history back, and the settings screen', () => {
         if (next === hash) return;
         hash = next;
         stack.push(hash);
-        (listeners.hashchange || []).forEach(function (fn) { fn(); });
       },
     },
     history: {
@@ -1450,14 +1454,90 @@ check('shell bar, history back, and the settings screen', () => {
       },
     },
   });
+  function matches(el, sel) {
+    if (sel.charAt(0) === '.') return String(el.className || '').split(/\s+/).indexOf(sel.slice(1)) >= 0;
+    if (sel === '[data-m]') return el.dataset && el.dataset.m != null && el.dataset.m !== '';
+    const dm = /^\[data-m="(\d+)"\]$/.exec(sel);
+    if (dm) return el.dataset && String(el.dataset.m) === dm[1];
+    return false;
+  }
+  function findAll(el, sel) {
+    let out = [];
+    (el.children || []).forEach(function (ch) {
+      if (matches(ch, sel)) out.push(ch);
+      out = out.concat(findAll(ch, sel));
+    });
+    return out;
+  }
+  function node(tag) {
+    const el = {
+      tag: tag, id: '', className: '', hidden: false, textContent: '', style: {}, dataset: {},
+      parent: null, children: [], onclick: null, scrollLeft: 0, offsetWidth: 1,
+      addEventListener: function () {},
+      classList: {
+        add: function () {}, remove: function () {}, toggle: function () {},
+        contains: function (c) { return String(el.className || '').split(/\s+/).indexOf(c) >= 0; },
+      },
+      setAttribute: function (k, v) { if (k === 'data-m') el.dataset.m = v; },
+      removeAttribute: function () {},
+      appendChild: function (ch) { ch.parent = el; el.children.push(ch); return ch; },
+      querySelector: function (sel) { return findAll(el, sel)[0] || null; },
+      querySelectorAll: function (sel) { return findAll(el, sel); },
+      getBoundingClientRect: function () { return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }; },
+    };
+    Object.defineProperty(el, 'clientWidth', { get: function () {
+      let p = el;
+      while (p) { if (p.hidden) return 0; p = p.parent; }
+      return String(el.className || '').indexOf('c-kb') >= 0 ? 390 : 390;
+    } });
+    Object.defineProperty(el, 'innerHTML', {
+      set: function (html) {
+        el.children = [];
+        const stack = [el];
+        const re = /<\/([a-z0-9]+)>|<([a-z0-9]+)([^>]*?)(\/?)>/gi;
+        let m;
+        while ((m = re.exec(String(html)))) {
+          if (m[1]) { if (stack.length > 1) stack.pop(); continue; }
+          const ch = node(m[2]);
+          const cls = /class="([^"]*)"/.exec(m[3]);
+          if (cls) ch.className = cls[1];
+          const id = /data-m="([^"]*)"/.exec(m[3]);
+          if (id) ch.dataset.m = id[1];
+          stack[stack.length - 1].appendChild(ch);
+          if (!m[4]) stack.push(ch);
+        }
+      },
+      get: function () { return ''; },
+    });
+    return el;
+  }
   context.window = context;
   context.scrollTo = function () {};
+  context.requestAnimationFrame = function (fn) { fn(); };
+  context.getComputedStyle = function () { return { getPropertyValue: function (p) { return p === '--bkw' ? '26' : ''; } }; };
   context.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
   context.document = {
     readyState: 'loading',
     addEventListener: function () {},
-    createElement: function () { return make('el'); },
-    getElementById: function (id) { if (!els[id]) els[id] = make(id); return els[id]; },
+    createElement: function () { return node('div'); },
+    getElementById: function (id) {
+      if (!els[id]) {
+        if (id === 'screen-lesson') {
+          els[id] = node('section');
+          els[id].id = id;
+          els[id].hidden = true;
+          const bar = node('div');
+          bar.className = 'k-lbar';
+          els[id].appendChild(bar);
+        } else if (id === 'kStage') {
+          els[id] = node('div');
+          els[id].id = id;
+          const scr = context.document.getElementById('screen-lesson');
+          scr.appendChild(els[id]);
+        } else els[id] = make(id);
+      }
+      return els[id];
+    },
     querySelector: function () { return null; },
     querySelectorAll: function (sel) {
       if (sel === '.nav-i') return nav;
@@ -1515,6 +1595,14 @@ check('shell bar, history back, and the settings screen', () => {
   assert.ok(classes.has('is-mark') && classes.has('shell-off'), 'bar leaves in mark mode');
   context.HPKids._test.setMark(false);
   assert.ok(!classes.has('shell-off'), 'bar returns when mark mode ends');
+  const l14 = LESSONS.findIndex(function (l) { return l.id === 'L14'; });
+  context.HPKids.open(l14, { idx: l14, phase: 'try', i: 1, firstOk: 0, quizPts: 0 });
+  assert.ok(shown('lesson'), 'opening from home shows the lesson before hashchange');
+  const stage = els.kStage;
+  const keys = stage.querySelectorAll('.wk');
+  assert.ok(keys.length >= 15, 'two octaves are built');
+  const keyW = parseFloat(String(keys[0].style.flex).replace(/[^0-9.]/g, ''));
+  assert.ok(keyW >= 40, 'key width at 390 is ' + keyW);
 });
 
 console.log(`\n${passed} kids checks passed`);

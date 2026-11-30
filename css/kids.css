@@ -348,6 +348,10 @@ body.c-prac .sec button.on { font-weight: 900; color: var(--ink); }
 
 @media (min-width: 700px) {
   :root { --bkw: 40px; }
+  .shell-top,
+  #kidsHome.home .count,
+  #kidsHome.home .donepath,
+  #kidsHome.home > .saved { padding-inline: calc((100% - 680px) / 2); }
   .top, .lt, .pad, .hd { padding-inline: var(--s6); }
   .wrap { max-width: 680px; margin-inline: auto; width: 100%; }
   .col1 { width: 100%; max-width: 744px; margin-inline: auto; }

@@ -52,7 +52,7 @@
     const back = $('shellBack');
     if (back) back.hidden = name !== 'settings';
     document.body.classList.toggle('c-path', name === 'home');
-    document.body.classList.toggle('c-prac', name === 'drills' || name === 'progress' || name === 'settings' || name === 'summary');
+    document.body.classList.toggle('c-prac', name === 'drills' || name === 'settings');
     document.body.classList.toggle('in-lesson', name === 'lesson');
     document.body.classList.toggle('in-quiz', name === 'practice');
     if (name !== 'home') document.body.classList.remove('is-mark');
@@ -71,7 +71,8 @@
     if (!name) return;
     G.route(name, { fromHash: true });
   }
-  /* Each screen change sets the hash, which pushes a history entry. Back fires hashchange and does not push again. */
+  /* Each screen change sets the hash, which pushes a history entry. The screen is shown
+     before route() returns: hashchange is async, and the lesson piano measures on the way out. */
   G.route = function (name, opt) {
     opt = opt || {};
     if (!ROUTES.includes(name)) name = 'home';
@@ -82,7 +83,6 @@
           try { history.replaceState(null, '', next); } catch (e) {}
         } else {
           location.hash = next;
-          return;
         }
       }
     }
