@@ -50,7 +50,7 @@ body.c-path #screen-home {
 #kidsHome { font-family: var(--f); font-weight: 500; font-variant-numeric: tabular-nums; }
 #kidsHome button, #kidsHome a { font: inherit; cursor: pointer; text-align: start; appearance: none; }
 /* UA margins on p/h2 leak into C. Specificity 0 so the C margin rules still win. */
-:where(#kidsHome, #screen-lesson) :where(h1, h2, h3, p) { margin: 0; }
+:where(#kidsHome, #screen-lesson, #screen-drills) :where(h1, h2, h3, p) { margin: 0; }
 #kidsHome .k { font-weight: 900; letter-spacing: -.02em; line-height: 1; }
 #kidsHome .lbl { font-size: var(--t1); font-weight: 500; color: var(--dust); }
 #kidsHome .sheet .lbl, #kidsHome .cs .lbl, #kidsHome .bonebtn .lbl { color: var(--muted); }
