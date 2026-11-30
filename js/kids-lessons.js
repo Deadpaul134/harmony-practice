@@ -1,8 +1,8 @@
 /* Harmona kids: the "learning jazz" path. 8 worlds. The book still holds L01–L30
    plus side lesson L31, in that array order, so each lesson's number stays the
-   number in its id. Six lessons are off the path (L04, L05, L09–L12): they are
-   not shown, not counted, and not part of the unlock chain. The main path is
-   the other 24. A side lesson is not part of the unlock sequence: it has its
+   number in its id. Lessons with off:true are not shown, not counted, and not
+   part of the unlock chain. The main path is L08, L13, L14, L15, L16, L19–L21.
+   A side lesson is not part of the unlock sequence: it has its
    own unlock rule and a display slot, and it never becomes "הבא בתור".
    All explanations are our own words for a 10-year-old. Markup in strings:
    {C#} = music token (shown LTR), *word* = bold.
@@ -26,7 +26,7 @@
 
   /* ---------------- World 1: notes and steps ---------------- */
   L.push({
-    id: 'L01', world: 1, title: 'שבעת הצלילים',
+    id: 'L01', off: true, world: 1, title: 'שבעת הצלילים',
     learn: [
       { t: 'במוזיקה יש רק שבעה שמות לצלילים: דו, רה, מי, פה, סול, לה, סי.', fig: { keys: 'C4 D4 E4 F4 G4 A4 B4', labels: 'solfege' } },
       { t: 'באנגלית קוראים להם באותיות: {C D E F G A B}. דו הוא {C}, רה הוא {D}, וכן הלאה.', fig: { keys: 'C4 D4 E4 F4 G4 A4 B4', labels: 'letters' } },
@@ -51,7 +51,7 @@
   });
 
   L.push({
-    id: 'L02', world: 1, title: 'צעד קטן וצעד גדול',
+    id: 'L02', off: true, world: 1, title: 'צעד קטן וצעד גדול',
     learn: [
       { t: 'הצעד הכי קטן הוא לקליד הכי קרוב, גם אם הוא שחור. זה נקרא *חצי טון*.', fig: { keys: 'C4 C#4', labels: 'letters' } },
       { t: 'שני צעדים קטנים ביחד הם צעד גדול. זה נקרא *טון*.', fig: { keys: 'C4 D4', labels: 'letters' } },
@@ -76,7 +76,7 @@
   });
 
   L.push({
-    id: 'L03', world: 1, title: 'דיאז, במול ובקר',
+    id: 'L03', off: true, world: 1, title: 'דיאז, במול ובקר',
     learn: [
       { t: 'הסימן {#} נקרא *דיאז*. הוא מרים את הצליל בחצי טון.', fig: { keys: 'F4 F#4', labels: 'letters' } },
       { t: 'הסימן {b} נקרא *במול*. הוא מוריד את הצליל בחצי טון.', fig: { keys: 'B4 Bb4', labels: 'letters' } },
@@ -160,7 +160,7 @@
 
   /* ---------------- World 2: scales ---------------- */
   L.push({
-    id: 'L06', world: 2, title: 'הסולם המז׳ורי',
+    id: 'L06', off: true, world: 2, title: 'הסולם המז׳ורי',
     learn: [
       { t: 'סולם הוא כמו מתכון: רשימה קבועה של צעדים קטנים וגדולים.' },
       { t: 'המתכון של *סולם מז׳ורי*: טון, טון, חצי, טון, טון, טון, חצי.', fig: { stairs: 'C4' } },
@@ -186,7 +186,7 @@
   });
 
   L.push({
-    id: 'L07', world: 2, title: 'המינור היחסי',
+    id: 'L07', off: true, world: 2, title: 'המינור היחסי',
     learn: [
       { t: 'מה יקרה אם ננגן את אותם קלידים לבנים, אבל נתחיל מ־{A}?', fig: { keys: 'A3 B3 C4 D4 E4 F4 G4 A4', labels: 'letters', range: 'A3 A4' } },
       { t: 'יוצא סולם שנשמע עצוב ושקט יותר. זה נקרא *סולם מינורי*.' },
@@ -459,7 +459,7 @@
 
   /* ---------------- World 5: bonus ---------------- */
   L.push({
-    id: 'L17', world: 5, title: 'דומיננטה שאולה',
+    id: 'L17', off: true, world: 5, title: 'דומיננטה שאולה',
     learn: [
       { t: 'ראינו ש־{G7} מוביל הביתה אל {C}. כל אקורד יכול לקבל "דרך הביתה" משלו!' },
       { t: 'לוקחים את הצליל שקווינטה מעל האקורד, ובונים עליו אקורד {7}. זה נקרא *דומיננטה שניונית*.' },
@@ -485,7 +485,7 @@
   });
 
   L.push({
-    id: 'L18', world: 5, title: 'הבלוז',
+    id: 'L18', off: true, world: 5, title: 'הבלוז',
     learn: [
       { t: '*בלוז* הוא סגנון שנולד באמריקה. ממנו צמח הג׳אז.' },
       { t: 'לבלוז יש 12 תיבות. *תיבה* היא חתיכה קטנה של זמן, בדרך כלל 4 פעימות.' },
@@ -597,7 +597,7 @@
 
   /* ---------------- World 7: minor land ---------------- */
   L.push({
-    id: 'L22', world: 7, title: 'שלושה מינורים',
+    id: 'L22', off: true, world: 7, title: 'שלושה מינורים',
     learn: [
       { t: 'למינור יש שלושה אחים. כולם מתחילים אותו דבר: {C D Eb}.', fig: { keys: 'C4 D4 Eb4', labels: 'letters' } },
       { t: 'הראשון הוא *מינור טבעי*: רגוע ועצוב.', fig: { keys: 'C4 D4 Eb4 F4 G4 Ab4 Bb4 C5', labels: 'letters' } },
@@ -626,7 +626,7 @@
   });
 
   L.push({
-    id: 'L23', world: 7, title: 'הדרגות במינור',
+    id: 'L23', off: true, world: 7, title: 'הדרגות במינור',
     learn: [
       { t: 'לכל צליל בסולם יש מספר לפי המקום שלו. המספר הזה נקרא *דרגה*.' },
       { t: 'במז׳ור הדרגות הן {1 2 3 4 5 6 7}. במינור הטבעי הן {1 2 b3 4 5 b6 b7}.' },
@@ -656,7 +656,7 @@
   });
 
   L.push({
-    id: 'L24', world: 7, title: 'ספטאקורדים בסולם המינורי',
+    id: 'L24', off: true, world: 7, title: 'ספטאקורדים בסולם המינורי',
     learn: [
       { t: 'כמו במז׳ור, בונים בניין של ארבע קומות על כל צליל של {C} מינור טבעי. יוצאים שבעה אקורדים:', fig: { chips: ['C-7', 'D-7b5', 'Ebmaj7', 'F-7', 'G-7', 'Abmaj7', 'Bb7'], subs: ['I-7', 'II-7b5', 'bIIImaj7', 'IV-7', 'V-7', 'bVImaj7', 'bVII7'] } },
       { t: 'אבל {G-7} לא מתגעגע הביתה מספיק. חסר בו {B}, הצליל שנמשך אל {C}.' },
@@ -687,7 +687,7 @@
   });
 
   L.push({
-    id: 'L25', world: 7, title: 'II-V-I במינור',
+    id: 'L25', off: true, world: 7, title: 'II-V-I במינור',
     learn: [
       { t: 'זוכרים את {D-7 → G7 → Cmaj7}? גם למינור יש משפט כזה.' },
       { t: 'ב־{C} מינור הוא נשמע ככה:', fig: { chips: ['D-7b5', 'G7b9', 'C-maj7'], fn: ['SD', 'D', 'T'] } },
@@ -716,7 +716,7 @@
   });
 
   L.push({
-    id: 'L26', world: 7, title: 'צבעים חדשים: מודוסים מהמינור',
+    id: 'L26', off: true, world: 7, title: 'צבעים חדשים: מודוסים מהמינור',
     learn: [
       { t: 'זוכרים את המודוסים? מתחילים אותו סולם מצליל אחר, ומקבלים צבע חדש.' },
       { t: 'אפשר לעשות את זה גם עם המינור המלודי וההרמוני. יוצאים צבעים מיוחדים לאקורד {7}.' },
@@ -747,7 +747,7 @@
 
   /* ---------------- World 8: jazz magic ---------------- */
   L.push({
-    id: 'L27', world: 8, title: 'דומיננטות שניוניות לעומק',
+    id: 'L27', off: true, world: 8, title: 'דומיננטות שניוניות לעומק',
     learn: [
       { t: 'בשיעור 17 ראינו ש־{A7} מוביל אל {D-7}. עכשיו נכיר את כל המשפחה.' },
       { t: 'בסולם {C} יש חמש דומיננטות שניוניות. כל אחת מובילה לאקורד אחר מהסולם.', fig: { chips: ['A7', 'B7', 'C7', 'D7', 'E7'], subs: ['V7/II', 'V7/III', 'V7/IV', 'V7/V', 'V7/VI'] } },
@@ -776,7 +776,7 @@
   });
 
   L.push({
-    id: 'L28', world: 8, title: 'עוד דומיננטות: תחליף הטריטון',
+    id: 'L28', off: true, world: 8, title: 'עוד דומיננטות: תחליף הטריטון',
     learn: [
       { t: 'ב־{G7} מסתתר טריטון: {B} ו־{F}. הוא מה שמושך הביתה אל {C}.', fig: { keys: 'F4 B4', labels: 'letters' } },
       { t: 'יש עוד אקורד עם אותו טריטון בדיוק: {Db7}. יש בו {F} ו־{Cb}, ו־{Cb} הוא בעצם {B}!', fig: { keys: 'Db4 F4 Ab4 Cb5', labels: 'letters' } },
@@ -805,7 +805,7 @@
   });
 
   L.push({
-    id: 'L29', world: 8, title: 'הובלת קולות',
+    id: 'L29', off: true, world: 8, title: 'הובלת קולות',
     learn: [
       { t: 'כשעוברים מאקורד לאקורד, כל צליל הוא כמו זמר במקהלה. כל זמר רוצה ללכת כמה שפחות.' },
       { t: 'צליל משותף נשאר במקום, והשאר זזים בצעד הכי קטן. זה נקרא *הובלת קולות*.' },
@@ -833,7 +833,7 @@
   });
 
   L.push({
-    id: 'L30', world: 8, title: 'הירמון פונקציונלי',
+    id: 'L30', off: true, world: 8, title: 'הירמון פונקציונלי',
     learn: [
       { t: 'זוכרים את שלושת התפקידים? בית, טיול ודרך הביתה.', fig: { roles: true } },
       { t: 'אקורדים עם אותו תפקיד הם כמו שחקנים באותה עמדה. אפשר להחליף אחד בשני.' },

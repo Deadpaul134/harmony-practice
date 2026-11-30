@@ -271,16 +271,13 @@ check('8 worlds, 30 main lessons, L31 appended as a side lesson', () => {
   assert.strictEqual(LESSONS.length, 31);
   const perWorld = WORLDS.map((w) => main.filter((l) => l.world === w.id).length);
   assert.deepStrictEqual(perWorld, [5, 3, 5, 3, 2, 3, 5, 4]);
-  const OFF = ['L04', 'L05', 'L09', 'L10', 'L11', 'L12'];
+  const OFF = ['L01', 'L02', 'L03', 'L04', 'L05', 'L06', 'L07', 'L09', 'L10', 'L11', 'L12', 'L17', 'L18', 'L22', 'L23', 'L24', 'L25', 'L26', 'L27', 'L28', 'L29', 'L30'];
   const onPath = LESSONS.filter((l) => !l.side && !l.off);
-  assert.strictEqual(onPath.length, 24, 'main path is 24');
-  assert.deepStrictEqual(onPath.map((l) => l.id), [
-    'L01', 'L02', 'L03', 'L06', 'L07', 'L08', 'L13', 'L14', 'L15', 'L16',
-    'L17', 'L18', 'L19', 'L20', 'L21', 'L22', 'L23', 'L24', 'L25', 'L26',
-    'L27', 'L28', 'L29', 'L30',
-  ]);
+  assert.strictEqual(onPath.length, K.mainLessons(LESSONS).length, 'count is mainLessons, not a fixed 24');
+  assert.strictEqual(onPath.length, 8, 'main path is L08 L13 L14 L15 L16 L19–L21');
+  assert.deepStrictEqual(onPath.map((l) => l.id), ['L08', 'L13', 'L14', 'L15', 'L16', 'L19', 'L20', 'L21']);
   const pathPerWorld = WORLDS.map((w) => onPath.filter((l) => l.world === w.id).length);
-  assert.deepStrictEqual(pathPerWorld, [3, 3, 1, 3, 2, 3, 5, 4]);
+  assert.deepStrictEqual(pathPerWorld, [0, 1, 1, 3, 0, 3, 0, 0]);
   assert.strictEqual(WORLDS[0].sub, 'שמות הצלילים, צעדים וקפיצות');
   assert.strictEqual(byId('L13').world, 3);
   assert.ok(!byId('L13').off, 'L13 stays in world 3');
@@ -288,7 +285,7 @@ check('8 worlds, 30 main lessons, L31 appended as a side lesson', () => {
   assert.strictEqual(byId('L13').n, 13);
   OFF.forEach((id) => assert.strictEqual(byId(id).off, true, id));
   const shown = K.displayOrder(LESSONS).map((l) => l.id);
-  assert.deepStrictEqual(shown.slice(0, 10), ['L01', 'L02', 'L03', 'L06', 'L07', 'L08', 'L13', 'L14', 'L31', 'L15']);
+  assert.deepStrictEqual(shown, ['L08', 'L13', 'L14', 'L31', 'L15', 'L16', 'L19', 'L20', 'L21']);
   OFF.forEach((id) => assert.ok(!shown.includes(id), id + ' is not on the map'));
   main.forEach((l, i) => {
     assert.strictEqual(l.n, i + 1);
@@ -666,7 +663,7 @@ check('unlock order continues into the new worlds (L19 after L18 ... L30)', () =
   assert.strictEqual(r.unlockedNext, 'L20');
   assert.deepStrictEqual(r.delta, { id: 'kids-L19', r: 3, t: 1 });
   for (let i = 19; i < 29; i++) K.finishLesson(s, LESSONS, LESSONS[i].id, 4, 4, 0, TS);
-  assert.strictEqual(K.nextIndex(s, LESSONS), 29);
+  assert.strictEqual(K.nextIndex(s, LESSONS), null, 'L30 is off the path, so the chain ends at L21');
   const last = K.finishLesson(s, LESSONS, 'L30', 4, 5, 0, TS);
   assert.strictEqual(last.unlockedNext, null);
   assert.strictEqual(K.nextIndex(s, LESSONS), null);
@@ -677,65 +674,56 @@ check('unlock order continues into the new worlds (L19 after L18 ... L30)', () =
 const fresh = () => CORE.migrateState({});
 const TS = new Date(2026, 10, 22, 12).getTime();
 
-check('unlocking: only lesson 1 open at start, then one by one', () => {
+check('unlocking: first on-path lesson is L08, then one by one', () => {
   const s = fresh();
-  assert.strictEqual(K.unlocked(s, LESSONS, 0), true);
-  assert.strictEqual(K.unlocked(s, LESSONS, 1), false);
-  assert.strictEqual(K.nextIndex(s, LESSONS), 0);
-  const r = K.finishLesson(s, LESSONS, 'L01', 4, 4, 40, TS);
-  assert.strictEqual(r.unlockedNext, 'L02');
-  assert.strictEqual(K.unlocked(s, LESSONS, 1), true);
-  assert.strictEqual(K.unlocked(s, LESSONS, 2), false);
-  assert.strictEqual(K.nextIndex(s, LESSONS), 1);
+  const i8 = LESSONS.findIndex((l) => l.id === 'L08');
+  const i13 = LESSONS.findIndex((l) => l.id === 'L13');
+  assert.strictEqual(K.unlocked(s, LESSONS, i8), true);
+  assert.strictEqual(K.unlocked(s, LESSONS, i13), false);
+  assert.strictEqual(K.unlocked(s, LESSONS, 0), false, 'L01 is off the path');
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L08');
+  const r = K.finishLesson(s, LESSONS, 'L08', 4, 4, 40, TS);
+  assert.strictEqual(r.unlockedNext, 'L13');
+  assert.strictEqual(K.unlocked(s, LESSONS, i13), true);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L13');
 });
 
-check('unlock skips L04 L05 L09–L12 and does not write them', () => {
+check('off lessons are skipped, not written, and old stats do not move next', () => {
   const s = fresh();
-  K.finishLesson(s, LESSONS, 'L01', 4, 4, 0, TS);
-  K.finishLesson(s, LESSONS, 'L02', 4, 4, 0, TS);
-  const r3 = K.finishLesson(s, LESSONS, 'L03', 4, 4, 0, TS);
-  assert.strictEqual(r3.unlockedNext, 'L06');
-  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L06');
-  assert.strictEqual(K.unlocked(s, LESSONS, 5), true);
-  assert.strictEqual(K.unlocked(s, LESSONS, 3), false);
-  ['L04', 'L05', 'L09', 'L10', 'L11', 'L12'].forEach((id) => {
-    assert.strictEqual(s.stats['kids-' + id], undefined, id);
-    assert.strictEqual(K.played(s, id), false);
-    assert.strictEqual(K.known(s, id), false);
-  });
-  let tot = K.totals(s, LESSONS);
-  assert.strictEqual(tot.count, 24);
-  assert.strictEqual(tot.done, 3);
-  let w = K.worldSummary(s, WORLDS, LESSONS);
-  assert.deepStrictEqual(w[0].lessons.map((l) => l.id), ['L01', 'L02', 'L03']);
-  assert.strictEqual(w[0].done, 3);
-  assert.strictEqual(w[1].lessons.length, 3);
-  assert.strictEqual(w[1].done, 0);
-  // an old stat on a skipped lesson stays in storage and does not move «הבא בתור»
-  s.stats['kids-L04'] = { r: 3, t: 2 };
-  s.stats['kids-L05'] = { r: 0, t: 1 };
-  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L06');
-  tot = K.totals(s, LESSONS);
-  assert.strictEqual(tot.done, 3);
-  assert.strictEqual(tot.known, 0);
-  assert.deepStrictEqual(s.stats['kids-L04'], { r: 3, t: 2 });
-  assert.deepStrictEqual(K.unmarkedThrough(s, LESSONS, 'L08'), ['L06', 'L07', 'L08']);
-  K.finishLesson(s, LESSONS, 'L06', 4, 4, 0, TS);
-  K.finishLesson(s, LESSONS, 'L07', 4, 4, 0, TS);
+  const off = ['L01', 'L02', 'L03', 'L04', 'L05', 'L06', 'L07', 'L09', 'L10', 'L11', 'L12', 'L17', 'L18', 'L22', 'L23', 'L24', 'L25', 'L26', 'L27', 'L28', 'L29', 'L30'];
+  assert.strictEqual(K.mainLessons(LESSONS).length, 8);
+  assert.strictEqual(K.totals(s, LESSONS).count, 8);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L08');
+  s.stats['kids-L01'] = { r: 3, t: 1 };
+  s.stats['kids-L02'] = { r: 3, t: 1 };
+  s.stats['kids-L03'] = { r: 0, t: 1 };
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L08', 'old L01–L03 stats are not הבא בתור');
+  assert.strictEqual(K.totals(s, LESSONS).done, 0);
+  assert.strictEqual(K.totals(s, LESSONS).known, 0);
+  assert.deepStrictEqual(s.stats['kids-L01'], { r: 3, t: 1 });
   const r8 = K.finishLesson(s, LESSONS, 'L08', 4, 4, 0, TS);
   assert.strictEqual(r8.unlockedNext, 'L13');
-  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L13');
-  assert.strictEqual(byId('L13').n, 13);
-  assert.strictEqual(byId('L06').n, 6);
-  ['L09', 'L10', 'L11', 'L12'].forEach((id) => assert.strictEqual(s.stats['kids-' + id], undefined, id));
-  assert.strictEqual(K.totals(s, LESSONS).done, 6);
-  w = K.worldSummary(s, WORLDS, LESSONS);
-  assert.strictEqual(w[2].lessons.length, 1);
-  assert.strictEqual(w[2].lessons[0].id, 'L13');
-  assert.strictEqual(w[2].done, 0);
-  assert.strictEqual(w[2].world.sub, 'בניינים של צלילים');
-  assert.deepStrictEqual(w[3].lessons.map((l) => l.id), ['L14', 'L31', 'L15', 'L16']);
-  assert.strictEqual(K.unlocked(s, LESSONS, 30), false);
+  off.forEach((id) => {
+    if (id === 'L01' || id === 'L02' || id === 'L03') return;
+    assert.strictEqual(s.stats['kids-' + id], undefined, id + ' not written');
+  });
+  K.finishLesson(s, LESSONS, 'L13', 4, 4, 0, TS);
+  const r14 = K.finishLesson(s, LESSONS, 'L14', 4, 4, 0, TS);
+  assert.strictEqual(r14.unlockedNext, 'L15');
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L15');
+  assert.strictEqual(K.unlocked(s, LESSONS, 30), true, 'L31 opens with L14');
+  assert.notStrictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L31');
+  K.finishLesson(s, LESSONS, 'L15', 4, 4, 0, TS);
+  const r16 = K.finishLesson(s, LESSONS, 'L16', 4, 4, 0, TS);
+  assert.strictEqual(r16.unlockedNext, 'L19');
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L19');
+  assert.strictEqual(s.stats['kids-L17'], undefined);
+  assert.strictEqual(s.stats['kids-L18'], undefined);
+  const ids = K.worldSummary(s, WORLDS, LESSONS).map((w) => w.lessons.map((l) => l.id));
+  assert.deepStrictEqual(ids, [[], ['L08'], ['L13'], ['L14', 'L31', 'L15', 'L16'], [], ['L19', 'L20', 'L21'], [], []]);
+  assert.strictEqual(WORLDS[1].title, 'סולמות');
+  assert.strictEqual(K.totals(s, LESSONS).done, 5);
+  assert.strictEqual(K.totals(s, LESSONS).count, K.mainLessons(LESSONS).length);
 });
 
 check('stars 1-3 from first-try answers', () => {
@@ -792,19 +780,21 @@ check('lesson log entry fits the existing log format', () => {
 
 check('totals and world summary', () => {
   const s = fresh();
-  K.finishLesson(s, LESSONS, 'L01', 4, 4, 0, TS);
-  K.finishLesson(s, LESSONS, 'L02', 3, 4, 0, TS);
+  K.finishLesson(s, LESSONS, 'L08', 4, 4, 0, TS);
+  s.stats['kids-L01'] = { r: 3, t: 1 };
   const t = K.totals(s, LESSONS);
-  assert.deepStrictEqual([t.stars, t.done, t.maxStars, t.count], [5, 2, 72, 24]);
+  assert.deepStrictEqual([t.stars, t.done, t.maxStars, t.count], [3, 1, 24, 8]);
+  assert.strictEqual(t.count, K.mainLessons(LESSONS).length);
   const w = K.worldSummary(s, WORLDS, LESSONS);
-  assert.strictEqual(w[0].done, 2);
-  assert.strictEqual(w[1].done, 0);
+  assert.strictEqual(w[0].lessons.length, 0);
+  assert.strictEqual(w[1].done, 1);
+  assert.strictEqual(w[1].lessons.length, 1);
 });
 
 /* ---------- backward-compatible sync ---------- */
 check('old docs without kids fields still load; lesson 1 open', () => {
   const old = CORE.migrateState({ topic: 'modes', stats: { 'iv-count': { r: 3, t: 5 } }, level: 2 });
-  assert.strictEqual(K.nextIndex(old, LESSONS), 0);
+  assert.strictEqual(LESSONS[K.nextIndex(old, LESSONS)].id, 'L08');
   assert.strictEqual(K.stars(old, 'L01'), 0);
   assert.deepStrictEqual(old.stats['iv-count'], { r: 3, t: 5 });
 });
@@ -856,12 +846,13 @@ const roundTrip = (s) => CORE.migrateState(JSON.parse(JSON.stringify(s)));
 
 check('complete lesson -> reload -> still complete, next unlocked', () => {
   const s = fresh();
-  K.finishLesson(s, LESSONS, 'L01', 3, 4, 30, TS);
+  K.finishLesson(s, LESSONS, 'L08', 3, 4, 30, TS);
   const back = roundTrip(s);
-  assert.strictEqual(K.done(back, 'L01'), true);
-  assert.strictEqual(K.unlocked(back, LESSONS, 1), true);
-  assert.strictEqual(K.nextIndex(back, LESSONS), 1);
-  assert.strictEqual(K.stars(back, 'L01'), 2);
+  assert.strictEqual(K.done(back, 'L08'), true);
+  const i13 = LESSONS.findIndex((l) => l.id === 'L13');
+  assert.strictEqual(K.unlocked(back, LESSONS, i13), true);
+  assert.strictEqual(LESSONS[K.nextIndex(back, LESSONS)].id, 'L13');
+  assert.strictEqual(K.stars(back, 'L08'), 2);
 });
 
 check('sync math: pending kids delta survives a cloud snapshot without kids keys', () => {
@@ -941,13 +932,13 @@ check('quiz answers: first try scores once, retry and reveal are free', () => {
 });
 
 check('resume: position saved, unlocked + unfinished only, answered questions not re-scored', () => {
-  const l = byId('L01');
+  const l = byId('L08');
   const s = fresh();
   // question 0 answered right first time -> resume at question 1 with its points kept
   let e = K.resumeEntry({ lesson: l, phase: 'quiz', i: 0, firstOk: 1, quizPts: 10, q: { i: 0, tries: 0, done: true } });
-  assert.deepStrictEqual(e, { id: 'L01', phase: 'quiz', i: 1, firstOk: 1, quizPts: 10, tries: 0 });
+  assert.deepStrictEqual(e, { id: 'L08', phase: 'quiz', i: 1, firstOk: 1, quizPts: 10, tries: 0 });
   let r = K.resumeState(s, LESSONS, JSON.parse(JSON.stringify(e)));
-  assert.deepStrictEqual(r, { idx: 0, phase: 'quiz', i: 1, firstOk: 1, quizPts: 10, tries: 0 });
+  assert.deepStrictEqual(r, { idx: LESSONS.findIndex((x) => x.id === 'L08'), phase: 'quiz', i: 1, firstOk: 1, quizPts: 10, tries: 0 });
   // one wrong first try recorded on question 1 -> resumes with tries 1: no XP the second time
   e = K.resumeEntry({ lesson: l, phase: 'quiz', i: 1, firstOk: 1, quizPts: 10, q: { i: 1, tries: 1, done: false } });
   r = K.resumeState(s, LESSONS, e);
@@ -957,19 +948,19 @@ check('resume: position saved, unlocked + unfinished only, answered questions no
   assert.strictEqual(s.points, pts);
   // other phases keep their step
   assert.deepStrictEqual(K.resumeState(s, LESSONS, K.resumeEntry({ lesson: l, phase: 'try', i: 0, firstOk: 0, quizPts: 0, q: null })),
-    { idx: 0, phase: 'try', i: 0, firstOk: 0, quizPts: 0, tries: 0 });
-  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L01', phase: 'learn', i: 0 }), null, 'nothing to continue at the start');
+    { idx: LESSONS.findIndex((x) => x.id === 'L08'), phase: 'try', i: 0, firstOk: 0, quizPts: 0, tries: 0 });
+  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L08', phase: 'learn', i: 0 }), null, 'nothing to continue at the start');
   // locked, completed, unknown or out-of-range entries are ignored
-  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L02', phase: 'hear', i: 0 }), null, 'locked');
-  K.finishLesson(s, LESSONS, 'L01', 4, 4, 0, TS);
-  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L01', phase: 'hear', i: 0 }), null, 'completed');
-  assert.ok(K.resumeState(s, LESSONS, { id: 'L02', phase: 'hear', i: 0 }), 'now unlocked');
+  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L13', phase: 'hear', i: 0 }), null, 'locked');
+  K.finishLesson(s, LESSONS, 'L08', 4, 4, 0, TS);
+  assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L08', phase: 'hear', i: 0 }), null, 'completed');
+  assert.ok(K.resumeState(s, LESSONS, { id: 'L13', phase: 'hear', i: 0 }), 'now unlocked');
   assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L99', phase: 'hear', i: 0 }), null);
   assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L02', phase: 'quiz', i: 99 }), null);
   assert.strictEqual(K.resumeState(s, LESSONS, { id: 'L02', phase: 'done', i: 0 }), null);
   assert.strictEqual(K.resumeState(s, LESSONS, null), null);
   // tampered counters are clamped to what the answered questions could give
-  r = K.resumeState(s, LESSONS, { id: 'L02', phase: 'quiz', i: 2, firstOk: 9, quizPts: 999 });
+  r = K.resumeState(s, LESSONS, { id: 'L13', phase: 'quiz', i: 2, firstOk: 9, quizPts: 999 });
   assert.deepStrictEqual([r.firstOk, r.quizPts], [2, 20]);
   // device-only key, outside the synced state
   assert.strictEqual(K.RESUME_KEY, 'harmona-kids-resume');
@@ -1056,7 +1047,7 @@ check('L31: modes, placement, unlock, and it is never הבא בתור', () => {
   });
   const s = fresh();
   assert.strictEqual(K.unlocked(s, LESSONS, 30), false, 'L31 locked before L14');
-  assert.strictEqual(K.nextIndex(s, LESSONS), 0);
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L08');
   for (let i = 0; i < 13; i++) K.finishLesson(s, LESSONS, LESSONS[i].id, 4, 4, 0, TS);
   assert.strictEqual(K.unlocked(s, LESSONS, 30), false);
   const fin = K.finishLesson(s, LESSONS, 'L14', 4, 4, 0, TS);
@@ -1080,8 +1071,9 @@ check('known is not completed; עד כאן skips L31; next stays on L01–L30', 
   assert.strictEqual(K.played(s, 'L16'), false);
   assert.strictEqual(K.done(s, 'L16'), true, 'known still advances the path');
   const tot = K.totals(s, LESSONS);
-  assert.strictEqual(tot.done, 8, 'known is not counted as completed; off-path stats are not on the path');
-  assert.strictEqual(tot.count, 24);
+  assert.strictEqual(tot.done, 3, 'known is not counted as completed; off-path stats are not on the path');
+  assert.strictEqual(tot.count, 8);
+  assert.strictEqual(tot.count, K.mainLessons(LESSONS).length);
   assert.strictEqual(tot.known, 1);
   const w4 = K.worldSummary(s, WORLDS, LESSONS)[3];
   assert.deepStrictEqual(w4.lessons.map((l) => l.id), ['L14', 'L31', 'L15', 'L16']);
@@ -1103,7 +1095,7 @@ check('known is not completed; עד כאן skips L31; next stays on L01–L30', 
   assert.strictEqual(JSON.stringify(s.streak), streak);
   assert.strictEqual(K.known(s, 'L15'), true);
   assert.strictEqual(K.played(s, 'L15'), false);
-  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L17', '16 is already known, so next is 17');
+  assert.strictEqual(LESSONS[K.nextIndex(s, LESSONS)].id, 'L19', '16 is already known, and L17–L18 are off the path');
   // a later real play of a known lesson earns stars as a replay, not a first
   const replay = K.finishLesson(s, LESSONS, 'L16', 4, 4, 0, TS);
   assert.strictEqual(replay.first, false);
@@ -1146,6 +1138,22 @@ check('restore link marks lessons 1..N done once, monotonic, capped, no XP', () 
   assert.ok(K.unlocked(re, LESSONS, 13));
   assert.deepStrictEqual(re.stats[K.statId(LESSONS[2].id)], { r: 3, t: 2 });
   assert.strictEqual(K.restoreUpTo(re, LESSONS, 13).length, 0); // second run is a no-op
+});
+
+check('home sheet lists every world; map next card CSS stays global', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'kids.css'), 'utf8');
+  assert.ok(ui.includes('לסמן מה שאני יודע'), 'qlink copy');
+  assert.ok(ui.includes('class="ln next"'), 'next is a row tag, not the card');
+  assert.ok(ui.includes('<span class="tag">הבא בתור</span>'));
+  assert.ok(ui.includes('נפתח לפי הסדר'));
+  assert.ok(ui.includes('class="later"') || ui.includes("class=\"later\"") || ui.includes("'later'"));
+  assert.ok(!ui.includes('המסלול · אתם כאן'));
+  assert.ok(!ui.includes('נפתחים לפי הסדר'));
+  assert.ok(ui.includes('class="next"'), 'map still uses the ox next card');
+  assert.ok(/\.next \{ display: block/.test(css), 'global next card rule unchanged');
+  assert.ok(css.includes('#kidsHome.home .list .ln.next'));
+  assert.ok(css.includes('#kidsHome.home .list .ln.locked .n'));
 });
 
 console.log(`\n${passed} kids checks passed`);

@@ -296,48 +296,67 @@
     return `<nav class="sec" aria-label="סקשנים">${item('home', 'לימוד והסברה')}${item('drills', 'תרגול')}</nav>`;
   }
 
+  /* Home sheet row. Not the map card: «הבא בתור» is a .tag, and a locked row stays a .ln. */
+  function homeRow(l, next) {
+    const idx = idxOf(l.id);
+    const open = K.unlocked(st(), LESSONS, idx);
+    const num = `<span class="n">${l.n}</span>`;
+    const title = `<b>${rich(l.title)}</b>`;
+    if (K.known(st(), l.id)) {
+      return `<button type="button" class="ln known" data-open="${idx}">${num}<span class="tx">${title}<span class="st">יודע</span></span></button>`;
+    }
+    if (K.played(st(), l.id)) {
+      return `<button type="button" class="ln done" data-open="${idx}">${num}<span class="tx">${title}<span class="st">${doneLine(l)}</span></span></button>`;
+    }
+    if (next && l.id === next.id) {
+      const resume = KU.resumable();
+      const rs = resume && resume.idx === idx ? ' data-resume="1"' : '';
+      return `<button type="button" class="ln next" data-open="${idx}"${rs}>${num}<span class="tx">${title}<span class="tag">הבא בתור</span></span></button>`;
+    }
+    if (l.side && open) {
+      return `<button type="button" class="ln" data-open="${idx}">${num}<span class="tx">${title}<span class="tag">חדש</span></span></button>`;
+    }
+    if (l.side) {
+      return `<button type="button" class="ln locked" data-open="${idx}" aria-disabled="true">${num}<span class="tx">${title}<span class="tag">חדש</span><span class="st">נפתח לפי הסדר</span></span></button>`;
+    }
+    if (open) {
+      return `<button type="button" class="ln" data-open="${idx}">${num}<span class="tx">${title}</span></button>`;
+    }
+    return `<button type="button" class="ln locked" data-open="${idx}" aria-disabled="true">${num}<span class="tx">${title}<span class="st">נפתח לפי הסדר</span></span></button>`;
+  }
+  function homeSections(next, mark) {
+    const reach = next ? next.world : 0;
+    return K.worldSummary(st(), WORLDS, LESSONS).filter((ws) => ws.lessons.length).map((ws) => {
+      const later = next && ws.world.id > reach;
+      const rows = ws.lessons.map((l) => {
+        if (mark && view.pick === l.id && !K.done(st(), l.id)) return pickBlock(l);
+        return mark ? rowHTML(l, { mark: true }) : homeRow(l, next);
+      }).join('');
+      return `<section${later ? ' class="later"' : ''}><div class="wh"><span class="n">${ws.world.id}</span><span class="tx">${esc(ws.world.title)}</span><span class="c">${ws.done} מתוך ${ws.lessons.length}</span></div><div class="list${mark ? ' mm' : ''}">${rows}</div></section>`;
+    }).join('');
+  }
+
   function renderPath() {
-    const s = st();
-    const tot = K.totals(s, LESSONS);
+    const tot = K.totals(st(), LESSONS);
     const next = nextLesson();
     const side = openSide();
-    const heroL = next || side;
-    const heroW = heroL ? worldOf(heroL) : WORLDS[WORLDS.length - 1];
-    const summaries = K.worldSummary(s, WORLDS, LESSONS);
-    const reach = next ? next.world : WORLDS[WORLDS.length - 1].id;
-    const openWs = [], locked = [];
-    /* Rows run through the world of «הבא בתור». Later worlds stay one quiet line,
-       even if a marked lesson has already unlocked something past this world. */
-    summaries.forEach((ws) => (ws.world.id <= reach ? openWs : locked).push(ws));
     const knownBit = tot.known ? ` · עוד ${tot.known} מסומן כידוע` : '';
-    let button = '';
-    if (next) {
-      const resume = KU.resumable();
-      button = `<button type="button" class="bonebtn" data-open="${idxOf(next.id)}"${resume && resume.idx === idxOf(next.id) ? ' data-resume="1"' : ''}><span><span class="lbl" style="display:block;font-weight:700">הבא בתור · שיעור ${next.n}</span>${esc(next.title)}</span>${SVG.arrowL}</button>`;
-    } else if (side) {
-      button = `<button type="button" class="bonebtn" data-open="${idxOf(side.id)}"><span><span class="lbl" style="display:block;font-weight:700">שיעור חדש · שיעור ${side.n}</span>${esc(side.title)}</span>${SVG.arrowL}</button>`;
+    if (view.mark) {
+      return `<header class="top"><p class="k" style="font-size:var(--t3)">סימון שיעורים</p><button type="button" class="chip" data-mark-end>סיום</button></header>
+        <section class="hd"><p style="font-size:var(--t3);font-weight:700;line-height:1.3">הקישו על שיעור שאתם כבר יודעים.</p><p class="lbl" style="margin-top:var(--s2);font-size:var(--t2)">שיעור שסומן לא נחשב כהושלם, והסימון סופי.</p></section>
+        <div class="sheet">${homeSections(next, true)}</div>${confirmHTML()}`;
     }
-    const rows = openWs.map((ws) => {
-      const w = ws.world;
-      return `<button type="button" class="wr${w.id === heroW.id ? ' cur' : ''}" data-world="${w.id}"><span class="n">${w.id}</span><span class="tx">${esc(w.title)}</span><span class="c">${ws.done} מתוך ${ws.lessons.length}</span></button>`;
-    }).join('');
-    let lock = '';
-    if (locked.length) {
-      const a = locked[0].world.id, b = locked[locked.length - 1].world.id;
-      const span = a === b ? `עולם ${a}` : `עולמות <span dir="ltr">${a}–${b}</span>`;
-      lock = `<div class="locked"><span class="n" aria-hidden="true"></span><div><b>${span} · נפתחים לפי הסדר</b><p class="lbl">${locked.map((ws) => esc(ws.world.title)).join(' · ')}</p></div></div>`;
-    }
-    const doneLine2 = next || side ? '' : '<p class="lbl" style="margin-top:var(--s4);font-size:var(--t2)">סיימתם את המסלול.</p>';
+    const finished = next || side ? '' : '<p class="lbl donepath" style="font-size:var(--t2)">סיימתם את המסלול.</p>';
+    const saved = view.saved ? `<p class="saved" role="status">${esc(view.saved)}</p>` : '';
     return `<header class="top"><span class="k" style="font-size:var(--t3)">הרמונה</span><button type="button" class="ib" data-settings aria-label="הגדרות">${SVG.gear}</button></header>
       ${sectionNav('home')}
-      <main class="pad" style="padding-bottom:var(--s4)">
-        <p class="lbl" style="margin-top:var(--s2)">המסלול · אתם כאן</p>
-        <div class="hero"><span class="h">${heroW.id}</span><div style="padding-bottom:var(--s2)"><p class="k" style="font-size:var(--t4)">עולם</p><p style="font-size:var(--t3)">${esc(heroW.title)}</p></div></div>
-        <p class="lbl" style="margin-top:var(--s3);font-size:var(--t2)">${tot.done} מתוך ${tot.count} שיעורים הושלמו${knownBit}</p>
-        ${button ? `<div style="margin-top:var(--s5)">${button}</div>` : ''}
-        ${doneLine2}
-        <nav class="wl" aria-label="עולמות">${rows}${lock}</nav>
-      </main>`;
+      <p class="lbl count">${tot.done} מתוך ${tot.count} שיעורים הושלמו${knownBit}</p>
+      ${finished}
+      ${saved}
+      <div class="sheet">
+        <div class="qlrow"><button type="button" class="qlink" data-mark>לסמן מה שאני יודע</button></div>
+        ${homeSections(next, false)}
+      </div>`;
   }
 
   function renderMap(worldId) {
@@ -420,7 +439,7 @@
     const host = $('kidsHome'); if (!host) return;
     document.body.classList.add('c-path');
     document.body.classList.toggle('c-map', view.name === 'map');
-    host.className = view.name === 'map' ? 'map' : '';
+    host.className = view.name === 'map' ? 'map' : 'home';
     host.innerHTML = view.name === 'map' ? renderMap(view.world) : renderPath();
     bindHome(host);
   };

@@ -133,6 +133,31 @@ body.c-path #screen-home {
 .after { margin-top: var(--s4); padding-inline: var(--s2); color: var(--muted); font-size: var(--t1); }
 .after b { color: var(--ink); font-weight: 700; }
 
+/* First screen bone sheet. Scoped so the map .next card and .locked row stay as they are. */
+#kidsHome.home { display: flex; flex-direction: column; min-height: 100vh; }
+#kidsHome.home .count { margin-top: var(--s2); padding-inline: var(--s4); }
+#kidsHome.home .donepath { margin-top: var(--s4); padding-inline: var(--s4); }
+#kidsHome.home > .saved { margin-inline: var(--s4); }
+#kidsHome.home .sheet { margin-top: var(--s4); flex: 1; padding: var(--s3) var(--s4) var(--s6); }
+#kidsHome.home .qlrow { display: flex; justify-content: flex-end; }
+#kidsHome.home .qlrow .qlink { color: var(--ink); font-size: var(--t1); font-weight: 700; }
+#kidsHome.home .wh { display: flex; align-items: center; gap: var(--s4); min-height: 52px; padding-inline: var(--s2); width: 100%; margin-top: var(--s5); }
+#kidsHome.home .sheet section:first-of-type .wh { margin-top: var(--s3); }
+#kidsHome.home .wh .n { width: 32px; flex: none; font-family: inherit; font-weight: 900; font-size: var(--t3); color: var(--ink); text-align: center; }
+#kidsHome.home .wh .tx { flex: 1; font-weight: 900; font-size: var(--t3); min-width: 0; letter-spacing: -.02em; line-height: 1.15; }
+#kidsHome.home .wh .c { font-size: var(--t1); color: var(--muted); font-weight: 500; flex: none; }
+#kidsHome.home .list .ln.next,
+#kidsHome.home .list .ln.locked { display: flex; padding: var(--s3) var(--s2); margin-block: 0; background: none; color: inherit; width: 100%; min-height: 76px; }
+#kidsHome.home .list .ln.locked .n { width: 48px; height: 48px; font-size: var(--t3); padding-top: 0; }
+#kidsHome.home .ln.locked .n,
+#kidsHome.home .ln.locked .tx b,
+#kidsHome.home .ln.locked .st { color: var(--muted); }
+#kidsHome.home section.later .wh .n,
+#kidsHome.home section.later .wh .tx,
+#kidsHome.home section.later .wh .c { color: var(--muted); }
+#kidsHome.home .list .ln.next:active,
+#kidsHome.home .list .ln.locked:active { background: var(--line); transform: none; }
+
 .mm .ln:not(.known) .tx b, .mm .ln:not(.known) .st, .mm .ln:not(.known) .n { color: var(--muted); }
 .mm .ln.known .n { background: var(--know); color: var(--ink); }
 .pick { display: block; width: 100%; border: 2px solid var(--ink); border-radius: var(--r); padding: var(--s3) var(--s3) var(--s4); margin-block: var(--s1); background: var(--bone); color: var(--ink); }
