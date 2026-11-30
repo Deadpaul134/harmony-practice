@@ -1682,22 +1682,131 @@ check('progress lists the same worlds as home, with the same totals', () => {
   });
   context.window = context;
   context.HP = { kidsMusic: M, kidsLessons: { WORLDS: WORLDS, LESSONS: LESSONS }, kidsCore: K };
-  context.__hp = { st: { stats: {}, points: 0, streak: { best: 0 }, days: {}, log: [] }, persist: function () {} };
+  const st = { stats: {}, points: 0, streak: { best: 0 }, days: {}, log: [] };
+  st.stats[K.statId('L14')] = { r: 3, t: 1 };
+  context.__hp = { st: st, persist: function () {} };
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  context.HPKids.renderHome();
   context.HPKids.renderProgress();
-  const html = els.progKids.innerHTML;
-  const summary = K.worldSummary(context.__hp.st, WORLDS, LESSONS);
+  const prog = els.progKids.innerHTML;
+  const home = els.kidsHome.innerHTML;
+  const summary = K.worldSummary(st, WORLDS, LESSONS);
   const on = summary.filter(function (ws) { return ws.lessons.length; });
   const off = summary.filter(function (ws) { return !ws.lessons.length; });
   assert.deepStrictEqual(on.map(function (ws) { return ws.world.id; }), [2, 3, 4, 6]);
-  on.forEach(function (ws) {
-    assert.ok(html.includes(ws.world.title), ws.world.title);
-    assert.ok(html.includes(ws.done + ' מתוך ' + ws.lessons.length), ws.world.id + ' count');
-  });
-  off.forEach(function (ws) { assert.ok(!html.includes(ws.world.title), 'off path ' + ws.world.title); });
-  const tot = K.totals(context.__hp.st, LESSONS);
+  function pairs(html, re) {
+    const out = [];
+    html.replace(re, function (_, d, n) { out.push([+d, +n]); return _; });
+    return out;
+  }
+  const homePairs = pairs(home, /<span class="c">(\d+) מתוך (\d+)<\/span>/g);
+  const progPairs = pairs(prog, /<span>(\d+) מתוך (\d+)/g);
+  assert.deepStrictEqual(progPairs, homePairs);
+  const tot = K.totals(st, LESSONS);
   assert.strictEqual(tot.count, 8);
-  assert.ok(html.includes(tot.done + '/' + tot.count), html);
+  assert.strictEqual(tot.done, 1, 'L31 is not part of the total');
+  assert.strictEqual(homePairs.reduce(function (a, p) { return a + p[1]; }, 0), tot.count);
+  assert.strictEqual(homePairs.reduce(function (a, p) { return a + p[0]; }, 0), tot.done);
+  assert.ok(home.includes('>1 מתוך 3<'), home);
+  assert.ok(prog.includes('1 מתוך 3'), prog);
+  assert.ok(home.includes('כל אקורד הוא מודוס') && home.includes('חדש'), 'L31 stays on the sheet');
+  assert.ok(prog.includes(tot.done + '/' + tot.count), prog);
+  st.stats[K.statId('L31')] = { r: 3, t: 1 };
+  context.HPKids.renderHome();
+  context.HPKids.renderProgress();
+  const played = pairs(els.kidsHome.innerHTML, /<span class="c">(\d+) מתוך (\d+)<\/span>/g);
+  assert.deepStrictEqual(played, homePairs, 'a finished L31 does not change the world counts');
+  assert.strictEqual(K.totals(st, LESSONS).done, tot.done);
+  off.forEach(function (ws) { assert.ok(!prog.includes(ws.world.title), 'off path ' + ws.world.title); });
+});
+
+check('opening #lesson directly lands on home and does not leave the app', () => {
+  const vm = require('vm');
+  const listeners = {};
+  const stack = ['about:blank', '#lesson'];
+  let hash = '#lesson';
+  let backed = 0;
+  const classes = new Set();
+  const els = {};
+  const lessonShown = [];
+  function make(id) {
+    const el = {
+      id: id, _hidden: true, innerHTML: '', textContent: '', style: {}, dataset: {}, onclick: null,
+      classList: { toggle: function () {}, add: function () {}, remove: function () {}, contains: function () { return false; } },
+      setAttribute: function () {}, removeAttribute: function () {},
+      querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+      insertBefore: function () {}, appendChild: function () {},
+    };
+    Object.defineProperty(el, 'hidden', {
+      get: function () { return el._hidden; },
+      set: function (v) {
+        el._hidden = v;
+        if (id === 'screen-lesson' && v === false) lessonShown.push(true);
+      },
+    });
+    return el;
+  }
+  const context = vm.createContext({
+    console: console,
+    setTimeout: function () { return 0; },
+    clearTimeout: function () {},
+    scrollTo: function () {},
+    location: {
+      pathname: '/index.html', search: '',
+      get hash() { return hash; },
+      set hash(v) {
+        const next = String(v).charAt(0) === '#' ? String(v) : '#' + v;
+        if (next === hash) return;
+        hash = next;
+        stack.push(hash);
+      },
+    },
+    history: {
+      get length() { return stack.length; },
+      back: function () {
+        backed += 1;
+        if (stack.length < 2) return;
+        stack.pop();
+        hash = stack[stack.length - 1];
+        (listeners.hashchange || []).forEach(function (fn) { fn(); });
+      },
+      replaceState: function (_a, _b, url) {
+        hash = '#' + String(url).split('#').pop();
+        stack[stack.length - 1] = hash;
+      },
+    },
+    localStorage: { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} },
+  });
+  context.window = context;
+  context.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
+  context.document = {
+    readyState: 'loading',
+    addEventListener: function () {},
+    createElement: function () { return make('el'); },
+    getElementById: function (id) { if (!els[id]) els[id] = make(id); return els[id]; },
+    querySelector: function () { return null; },
+    querySelectorAll: function () { return []; },
+    body: {
+      classList: {
+        toggle: function (c, on) { if (on) classes.add(c); else classes.delete(c); },
+        add: function (c) { classes.add(c); },
+        remove: function (c) { classes.delete(c); },
+        contains: function (c) { return classes.has(c); },
+      },
+      appendChild: function () {},
+    },
+  };
+  context.HP = { kidsMusic: M, kidsLessons: { WORLDS: WORLDS, LESSONS: LESSONS }, kidsCore: K };
+  context.__hp = { st: { stats: {}, points: 0, streak: { best: 0 }, days: {}, log: [], mute: false }, persist: function () {} };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'game-ui.js'), 'utf8'), context, { filename: 'game-ui.js' });
+  context.HPGame.init();
+  assert.strictEqual(backed, 0, 'direct #lesson must not call history.back');
+  assert.strictEqual(hash, '#home');
+  assert.deepStrictEqual(stack, ['about:blank', '#home']);
+  assert.strictEqual(lessonShown.length, 0, 'the lesson screen is never shown');
+  assert.strictEqual(els['screen-home'].hidden, false);
+  assert.strictEqual(els['screen-lesson'].hidden, true);
 });
 
 console.log(`\n${passed} kids checks passed`);

@@ -437,15 +437,22 @@
   function pathWorlds() {
     return K.worldSummary(st(), WORLDS, LESSONS).filter((ws) => ws.lessons.length);
   }
+  /* Side lessons stay on the sheet, but a world count is the main path only, so the
+     worlds add up to K.totals(). */
+  function worldCount(ws) {
+    const main = ws.lessons.filter((l) => !l.side);
+    return { done: main.filter((l) => K.played(st(), l.id)).length, count: main.length };
+  }
   function homeSections(next, mark) {
     const reach = next ? next.world : 0;
     return pathWorlds().map((ws) => {
       const later = next && ws.world.id > reach;
+      const wc = worldCount(ws);
       const rows = ws.lessons.map((l) => {
         if (mark && view.pick === l.id && !K.done(st(), l.id)) return pickBlock(l);
         return mark ? rowHTML(l, { mark: true }) : homeRow(l, next);
       }).join('');
-      return `<section${later ? ' class="later"' : ''}><div class="wh"><span class="n">${ws.world.id}</span><span class="tx">${esc(ws.world.title)}</span><span class="c">${ws.done} מתוך ${ws.lessons.length}</span></div><div class="list${mark ? ' mm' : ''}">${rows}</div></section>`;
+      return `<section${later ? ' class="later"' : ''}><div class="wh"><span class="n">${ws.world.id}</span><span class="tx">${esc(ws.world.title)}</span><span class="c">${wc.done} מתוך ${wc.count}</span></div><div class="list${mark ? ' mm' : ''}">${rows}</div></section>`;
     }).join('');
   }
 
@@ -490,15 +497,16 @@
         return rowHTML(l, {});
       }).join('')}</div>`;
     }
+    const wc = worldCount(ws);
     const nxtW = WORLDS.find((x) => x.id === w.id + 1);
     const nxtSum = nxtW && K.worldSummary(st(), WORLDS, LESSONS).find((x) => x.world.id === nxtW.id);
-    const after = nxtSum ? `<p class="after">אחרי עולם ${w.id}: <b>עולם ${nxtW.id} · ${esc(nxtW.title)}</b> · ${nxtSum.lessons.length} שיעורים</p>` : '';
+    const after = nxtSum ? `<p class="after">אחרי עולם ${w.id}: <b>עולם ${nxtW.id} · ${esc(nxtW.title)}</b> · ${worldCount(nxtSum).count} שיעורים</p>` : '';
     const head = view.mark
       ? `<header class="top"><p class="k" style="font-size:var(--t3)">סימון שיעורים</p><button type="button" class="chip" data-mark-end>סיום</button></header>
          <section class="hd"><p style="font-size:var(--t3);font-weight:700;line-height:1.3">הקישו על שיעור שאתם כבר יודעים.</p><p class="lbl" style="margin-top:var(--s2);font-size:var(--t2)">שיעור שסומן לא נחשב כהושלם, והסימון סופי.</p></section>`
       : `<header class="top"><button type="button" class="ib" data-back aria-label="חזרה למסלול">${SVG.back}</button><button type="button" class="qlink" data-mark>לסמן מה שאני יודע</button></header>
          <section class="hd"><p class="lbl" style="font-weight:700">עולם ${w.id}</p><h1 class="k">${esc(w.title)}</h1><p class="sub">${esc(w.sub)}</p>
-         <div class="prog"><div class="seg" aria-hidden="true">${segHTML(ws.lessons)}</div><b>${ws.done} מתוך ${ws.lessons.length} הושלמו</b>${knownBit}</div>
+         <div class="prog"><div class="seg" aria-hidden="true">${segHTML(ws.lessons)}</div><b>${wc.done} מתוך ${wc.count} הושלמו</b>${knownBit}</div>
          ${view.saved ? `<p class="saved" role="status">${esc(view.saved)}</p>` : ''}</section>`;
     return `<div class="col1">${head}</div><main class="sheet">${list}${view.mark ? '' : after}</main>${confirmHTML()}`;
   }
@@ -622,8 +630,10 @@
     const host = $('progKids'); if (!host) return;
     const s = st();
     const tot = K.totals(s, LESSONS);
-    const rows = pathWorlds().map((ws) =>
-      `<div class="k-prow"><b>${esc(ws.world.title)}</b><span>${ws.done} מתוך ${ws.lessons.length}${ws.known ? ' · ' + ws.known + ' ידוע' : ''}</span></div>`).join('');
+    const rows = pathWorlds().map((ws) => {
+      const wc = worldCount(ws);
+      return `<div class="k-prow"><b>${esc(ws.world.title)}</b><span>${wc.done} מתוך ${wc.count}${ws.known ? ' · ' + ws.known + ' ידוע' : ''}</span></div>`;
+    }).join('');
     host.innerHTML = `<div class="k-psum"><div><b>${tot.done}/${tot.count}</b><span>הושלמו</span></div><div><b>${tot.known}</b><span>ידוע</span></div></div>${rows}`;
   };
 

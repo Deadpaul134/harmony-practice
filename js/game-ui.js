@@ -37,12 +37,24 @@
     document.body.classList.toggle('shell-off', !G.shellOpen(routeName, mark));
   };
   let lessonFrom = null;
+  /* True only after × popped a lesson that had been opened on the path.
+     Forward then lands on that entry again. The entry under it is our own home,
+     so stepping back stays in the app and does not write a second #home. */
+  let lessonPopped = false;
+  function lessonOpen() {
+    return !!(kids() && kids().lessonLive && kids().lessonLive());
+  }
   function paint(name) {
-    /* A lesson entry left behind by × (browser Forward, or a reload) has no open lesson.
-       Step back without showing it, so the lesson does not flash and home is not written twice. */
-    if (name === 'lesson' && !(kids() && kids().lessonLive && kids().lessonLive())) {
-      if (history.length > 1) history.back();
-      else G.route('home', { replace: true });
+    /* #lesson with nothing open: a bookmark, a shared link, a restored tab, or Forward
+       after ×. Never history.back() on a direct open — the entry under it may be another
+       site. Replace this entry with #home and paint home once, without showing the lesson. */
+    if (name === 'lesson' && !lessonOpen()) {
+      if (lessonPopped && history.length > 1) {
+        history.back();
+        return;
+      }
+      lessonPopped = false;
+      G.route('home', { replace: true });
       return;
     }
     if (name === 'lesson' && routeName !== 'lesson') lessonFrom = routeName;
@@ -90,6 +102,7 @@
   G.route = function (name, opt) {
     opt = opt || {};
     if (!ROUTES.includes(name)) name = 'home';
+    if (!opt.fromHash && !opt.replace) lessonPopped = false;
     if (!opt.fromHash) {
       const next = '#' + name;
       if ((location.hash || '') !== next) {
@@ -107,8 +120,10 @@
   G.exitLessonHome = function () {
     const from = lessonFrom;
     lessonFrom = null;
-    if (from === 'home' && history.length > 1) history.back();
-    else G.route('home', { replace: true });
+    if (from === 'home' && history.length > 1) {
+      lessonPopped = true;
+      history.back();
+    } else G.route('home', { replace: true });
   };
 
   function hudHTML() {
