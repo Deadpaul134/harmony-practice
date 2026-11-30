@@ -352,7 +352,7 @@
   }
   function segHTML(lessons) {
     const s = st();
-    return lessons.map((l) => {
+    return lessons.filter((l) => !l.side).map((l) => {
       const k = K.played(s, l.id) ? 'on' : K.known(s, l.id) ? 'kn' : '';
       return `<i class="${k}"></i>`;
     }).join('');
@@ -404,8 +404,7 @@
     const order = K.displayOrder(LESSONS);
     const i = order.findIndex((x) => x.id === l.id);
     const sideIn = order.slice(0, i + 1).some((x) => x.side);
-    const side = order.find((x) => x.side);
-    const note = '«עד כאן» מסמן גם כל שיעור לפניו שעוד לא הושלם.' + (sideIn ? ` ${K.lessonDisplayLabel(LESSONS, side)} לא נכלל.` : '');
+    const note = '«עד כאן» מסמן גם כל שיעור לפניו שעוד לא הושלם.' + (sideIn ? ' שיעור הצד לא נכלל.' : '');
     const canRange = K.unmarkedThrough(st(), LESSONS, l.id).length > 0;
     return `<div class="pick" aria-label="${K.lessonDisplayLabel(LESSONS, l)} נבחר"><div class="head">${numHTML(l)}<b>${rich(l.title)}</b></div>
       <div class="acts"><button type="button" class="big" data-know="one">יודע</button><button type="button" class="ghost" data-know="through"${canRange ? '' : ' disabled'}>עד כאן</button></div>
@@ -538,7 +537,7 @@
       detail = n === 1
         ? `עד ${shown} נשאר רק שיעור אחד שלא הושלם.`
         : `עד ${shown} יש ${n} שיעורים שלא הושלמו.`;
-      if (excluded) detail += ' ' + K.lessonDisplayLabel(LESSONS, order.find((l) => l.side)) + ' הוא שיעור תוספת ולא נכלל.';
+      if (excluded) detail += ' שיעור הצד הוא תוספת ולא נכלל.';
     } else detail = 'השיעור יסומן כידוע, והוא לא נחשב כהושלם.';
     const extra = {};
     ids.forEach((id) => { extra[id] = true; });
@@ -1102,6 +1101,17 @@
   const openProg = $('openProgress');
   if (openProg) openProg.onclick = () => { if (window.HPGame) HPGame.route('progress'); };
 
+  /* The restore link still marks the first N book lessons. The toast names the
+     last of those that sits on the path, in path order. */
+  function restoredPathEnd(n) {
+    let end = 0;
+    const count = Math.min(n, LESSONS.length);
+    for (let i = 0; i < count; i++) {
+      const shown = K.lessonDisplayNumber(LESSONS, LESSONS[i]);
+      if (shown != null && shown > end) end = shown;
+    }
+    return end;
+  }
   const restoreHash = location.hash;
   KU.applyRestore = function (hash) {
     const n = K.parseRestore(hash, LESSONS);
@@ -1112,7 +1122,7 @@
     try { history.replaceState({ hp: 1, screen: 'home' }, '', location.pathname + location.search + '#home'); } catch (e) { location.hash = '#home'; }
     if (window.HPGame && HPGame.route) HPGame.route('home'); else KU.renderHome();
     KU.refresh();
-    toast('ההתקדמות שוחזרה: שיעורים 1 עד ' + n + ' מסומנים כגמורים');
+    toast('ההתקדמות שוחזרה: שיעורים 1 עד ' + restoredPathEnd(n) + ' מסומנים כגמורים');
     return true;
   };
   if (K.RESTORE_RE.test(restoreHash)) {

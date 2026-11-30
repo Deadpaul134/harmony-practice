@@ -65,6 +65,10 @@ check('home, progress, and the map show path numbers; L31 is unnumbered', () => 
   assert.ok(!uiSrc.includes('${anchor.n}'));
   assert.ok(!uiSrc.includes('${nxt.n}'));
   assert.ok(!uiSrc.includes('שיעור 31'));
+  assert.ok(uiSrc.includes('שיעור הצד לא נכלל.'));
+  assert.ok(uiSrc.includes('שיעור הצד הוא תוספת ולא נכלל.'));
+  assert.ok(!uiSrc.includes('הוא שיעור תוספת'));
+  assert.ok(uiSrc.includes('שיעור צד · '));
   assert.ok(!uiSrc.includes('עולם ${w.id}'));
   assert.ok(!uiSrc.includes('${ws.world.id}'));
 
@@ -117,7 +121,10 @@ check('home, progress, and the map show path numbers; L31 is unnumbered', () => 
       },
       querySelector() { return null; },
       querySelectorAll() { return []; },
-      body: { classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } } },
+      body: {
+        classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+        appendChild(node) { (this.nodes = this.nodes || []).push(node); },
+      },
     },
     location: { hash: '', pathname: '/', search: '' },
     history: { replaceState() {}, length: 1, back() {} },
@@ -189,6 +196,41 @@ check('home, progress, and the map show path numbers; L31 is unnumbered', () => 
   assert.ok(/<span class="n"><\/span>/.test(sideMap), 'L31 keeps the slot with no digit');
   assert.ok(!/<span class="n">\d/.test(sideMap), 'L31 has no number on the map');
   assert.ok(!list.includes('>31<') && !list.includes('שיעור 31'));
+
+  function segCount(html) {
+    const m = html.match(/<div class="seg" aria-hidden="true">([\s\S]*?)<\/div>/);
+    assert.ok(m, 'missing strip');
+    const tags = m[1].match(/<i\b/g);
+    return tags ? tags.length : 0;
+  }
+  ['L08', 'L13', 'L14', 'L19'].forEach((id) => {
+    const lesson = byId(id);
+    context.HPKids.open(LESSONS.findIndex((l) => l.id === id));
+    closeBtn.onclick();
+    const html = els.kidsHome.innerHTML;
+    const mains = K.displayOrder(LESSONS).filter((l) => l.world === lesson.world && !l.side);
+    const onMap = K.displayOrder(LESSONS).filter((l) => l.world === lesson.world);
+    assert.strictEqual(segCount(html), mains.length, id + ' strip matches the main count');
+    assert.ok(html.includes('מתוך ' + mains.length + ' הושלמו'), html);
+    if (onMap.some((l) => l.side)) assert.ok(segCount(html) < onMap.length, id + ' strip skips the side lesson');
+  });
+
+  assert.strictEqual(context.HPKids.applyRestore('#restore-kids=14'), true);
+  const note = context.document.body.nodes[0].textContent;
+  assert.strictEqual(note, 'ההתקדמות שוחזרה: שיעורים 1 עד 3 מסומנים כגמורים');
+  const saved = context.__hp.st;
+  assert.strictEqual(K.parseRestore('#restore-kids=14', LESSONS), 14);
+  for (let i = 0; i < 14; i++) assert.ok(K.played(saved, LESSONS[i].id), LESSONS[i].id);
+  assert.strictEqual(K.done(saved, 'L15'), false);
+  assert.strictEqual(K.done(saved, 'L31'), false);
+  assert.strictEqual(saved.stats['kids-L31'], undefined);
+  assert.strictEqual(byId('L14').id, 'L14');
+  assert.strictEqual(byId('L14').n, 14);
+  assert.strictEqual(context.HPKids.applyRestore('#restore-kids=21'), true);
+  assert.strictEqual(context.document.body.nodes[0].textContent, 'ההתקדמות שוחזרה: שיעורים 1 עד 8 מסומנים כגמורים');
+  assert.strictEqual(K.played(saved, 'L21'), true);
+  assert.strictEqual(K.done(saved, 'L22'), false);
+  assert.strictEqual(K.done(saved, 'L31'), false);
 });
 
 console.log(passed + ' passed');
