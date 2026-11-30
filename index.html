@@ -124,7 +124,7 @@ body {
 .brand-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .brand-text b {
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 900;
   letter-spacing: .04em;
   text-transform: uppercase;
   color: var(--accent-t);
@@ -139,12 +139,12 @@ header {
 }
 h1 {
   font-family: var(--font);
-  font-weight: 800;
+  font-weight: 900;
   font-size: clamp(26px, 6vw, 34px);
   line-height: 1.15;
   margin: 0;
   letter-spacing: .01em;
-  text-wrap: balance;
+  text-wrap: wrap;
 }
 .sub { color: var(--muted-t); font-size: 14px; margin: 6px 0 0; }
 .staff { display: none; }
@@ -292,10 +292,10 @@ bdi.tok .acc-sharp {
 }
 
 .card {
-  background: linear-gradient(180deg, var(--card2), var(--card) 60px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 18px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -312,8 +312,8 @@ bdi.tok .acc-sharp {
   letter-spacing: .02em;
 }
 .qhead #qcount { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.prompt { font-size: 19px; line-height: 1.5; text-wrap: balance; }
-.prompt .big { font-size: 28px; font-weight: 700; }
+.prompt { font-size: 40px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; text-wrap: wrap; color: var(--ink); }
+.prompt .big { display: inline; width: auto; min-height: 0; padding: 0; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; color: var(--ink); font-size: 40px; font-weight: 900; line-height: 1.05; letter-spacing: -.02em; vertical-align: baseline; }
 .seq { display: flex; flex-wrap: wrap; gap: 8px; direction: ltr; justify-content: center; }
 .seq .cell {
   min-width: 56px;
@@ -343,8 +343,8 @@ bdi.tok .acc-sharp {
   background: var(--accent-soft);
   box-shadow: 0 0 0 1px var(--accent);
 }
-.seq .cell.ok { border-color: var(--good); background: var(--good-soft); }
-.seq .cell.bad { border-color: var(--bad); background: var(--bad-soft); }
+.seq .cell.ok { border-color: var(--ox); background: var(--ox); color: var(--bone); }
+.seq .cell.bad { border: 2px solid var(--ink); background: var(--bone); color: var(--ink); }
 
 .choices {
   display: grid;
@@ -379,14 +379,16 @@ bdi.tok .acc-sharp {
   color: var(--accent-t);
 }
 .choice.ok {
-  border-color: var(--good);
-  background: var(--good-soft);
-  box-shadow: 0 0 0 1px var(--good), 0 0 14px color-mix(in srgb, var(--good) 30%, transparent);
+  border-color: var(--ox);
+  background: var(--ox);
+  color: var(--bone);
+  box-shadow: none;
 }
 .choice.bad {
-  border-color: var(--bad);
-  background: var(--bad-soft);
-  box-shadow: 0 0 0 1px var(--bad);
+  border-color: var(--ink);
+  background: var(--bone);
+  color: var(--ink);
+  box-shadow: none;
 }
 .choice:disabled { cursor: default; }
 .choice.sel { border-color: var(--accent); background: var(--accent-soft); }
@@ -396,6 +398,7 @@ bdi.tok .acc-sharp {
    Two octaves (C–B, 14 white keys). On narrow screens the keyboard scrolls. */
 .kb-scroll {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
@@ -403,17 +406,17 @@ bdi.tok .acc-sharp {
 }
 .kb {
   position: relative;
-  height: 150px;
+  height: 184px;
   direction: ltr;
   user-select: none;
   width: 100%;
-  min-width: 520px;
+  min-width: 616px;
   max-width: 960px;
   margin: 0;
-  background: var(--bg2);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: inset 0 2px 6px rgba(0,0,0,.35);
+  background: var(--line);
+  border: 0;
+  border-radius: 0 0 24px 24px;
+  box-shadow: none;
   overflow: hidden;
 }
 .kb .w {
@@ -430,10 +433,10 @@ bdi.tok .acc-sharp {
   align-items: flex-end;
   justify-content: center;
   padding-bottom: 8px;
-  font-family: var(--mono);
-  font-weight: 600;
-  color: #4a525c;
-  font-size: 13px;
+  font-family: var(--font);
+  font-weight: 900;
+  color: var(--ink);
+  font-size: 16px;
 }
 .kb .b {
   position: absolute;
@@ -461,12 +464,12 @@ bdi.tok .acc-sharp {
 }
 .kb .b.key.ok { background: var(--ox) !important; color: var(--bone) !important; }
 .kb .key.bad {
-  background: var(--ox-2) !important;
-  color: var(--bone) !important;
-  border-color: var(--ox-2) !important;
-  box-shadow: none;
+  background: var(--bone) !important;
+  color: var(--ink) !important;
+  border-color: var(--ink) !important;
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
-.kb .b.key.bad { background: var(--ox-2) !important; color: var(--bone) !important; }
+.kb .b.key.bad { background: var(--bone) !important; color: var(--ink) !important; box-shadow: inset 0 0 0 2px var(--ink); }
 .kb .key.miss { box-shadow: inset 0 0 0 3px var(--good); }
 .kb.locked .key { cursor: default; }
 .hint { font-size: 13px; color: var(--muted-t); text-align: center; margin: 0; }
@@ -499,23 +502,15 @@ bdi.tok .acc-sharp {
 .btn.ghost:hover { background: var(--accent-soft); }
 
 .fb {
-  border-radius: 6px;
-  padding: 14px 16px;
-  border: 1px solid;
-  border-inline-start-width: 4px;
+  border-radius: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
-.fb.ok {
-  background: var(--good-soft);
-  border-color: var(--good);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--good) 20%, transparent);
-}
-.fb.bad {
-  background: var(--bad-soft);
-  border-color: var(--bad);
-}
-.fb h3 { margin: 0 0 4px; font-size: 17px; }
-.fb.ok h3 { color: var(--good-t); }
-.fb.bad h3 { color: var(--bad-t); }
+.fb.ok, .fb.bad { background: none; border: 0; box-shadow: none; }
+.fb h3 { margin: 0 0 4px; font-size: 22px; font-weight: 900; color: var(--ink); }
+.fb.ok h3, .fb.bad h3 { color: var(--ink); }
 .fb p { margin: 0; color: var(--text); }
 .fb p + p { margin-top: 4px; }
 
@@ -526,11 +521,11 @@ bdi.tok .acc-sharp {
   font-size: 14px;
   color: var(--muted-t);
   align-items: center;
-  background: linear-gradient(180deg, var(--card2), var(--card) 60px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  box-shadow: var(--shadow);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
 }
 .stats strong {
   color: var(--accent-t);
@@ -607,9 +602,9 @@ td.num, td:has(.n) {
 }
 @media (max-width: 420px) {
   .tab { padding: 10px 10px; font-size: 14px; }
-  .prompt { font-size: 17px; }
-  .prompt .big { font-size: 24px; }
-  .kb { height: 140px; }
+  .prompt { font-size: 40px; }
+  .prompt .big { font-size: 40px; }
+  .kb { height: 184px; }
 }
 
 /* ---- Harmona game layer (console dark) ---- */
@@ -661,12 +656,12 @@ td.num, td:has(.n) {
 }
 .combo b { font-size: 18px; color: var(--accent-t); font-family: var(--mono); }
 .combo .bar { flex: 1; height: 8px; border-radius: 2px; background: var(--bg2); box-shadow: inset 0 1px 2px rgba(0,0,0,.3); overflow: hidden; }
-.combo .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent2), var(--accent)); border-radius: 2px; transition: width .2s; }
-.combo.hot { border-color: var(--accent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent); }
+.combo .bar i { display: block; height: 100%; width: 0; background: var(--ox); border-radius: 24px; transition: width .2s; }
+.combo.hot { border-color: var(--ink); box-shadow: none; }
 .combo.bump b { animation: mt-pop .4s cubic-bezier(.2,1.6,.4,1); }
 .xp-float {
   position: absolute; top: -4px; left: 50%; transform: translateX(-50%);
-  font-family: var(--mono); font-weight: 800; font-size: 16px; color: var(--good-t);
+  font-family: var(--font); font-weight: 900; font-size: 16px; color: var(--ox);
   pointer-events: none; animation: mt-up 1.6s ease-out forwards; white-space: nowrap; z-index: 5;
 }
 .fb { position: relative; }
@@ -678,7 +673,7 @@ td.num, td:has(.n) {
 .hello h1 { font-size: clamp(28px, 6vw, 36px); margin: 0 0 6px; }
 .hello .lead { color: var(--muted-t); margin: 0 0 16px; }
 .goal-bar { height: 10px; border-radius: 2px; background: var(--bg2); box-shadow: inset 0 1px 2px rgba(0,0,0,.3); overflow: hidden; }
-.goal-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); width: 0; transition: width .25s; }
+.goal-bar i { display: block; height: 100%; background: var(--ox); width: 0; transition: width .25s; }
 .btn.xl { min-height: 56px; width: 100%; font-size: 17px; }
 .btn.sm { min-height: 44px; padding: 8px 16px; }
 .topic-grid { display: grid; gap: 10px; grid-template-columns: 1fr; }
@@ -698,21 +693,22 @@ td.num, td:has(.n) {
   border: 1px solid var(--line); border-radius: 6px; background: var(--card2); font-size: 14px;
 }
 .hist .kind { font-weight: 700; }
-.hist .empty { color: var(--muted-t); border-style: dashed; }
+.hist .empty { color: var(--muted); border: 0; background: none; }
 .chart { min-height: 120px; }
 .chart svg { width: 100%; height: auto; display: block; }
 .chart .gl { stroke: var(--line); stroke-width: 1; }
-.chart .gl.th { stroke: var(--accent); stroke-opacity: .35; }
-.chart .ln { fill: none; stroke: var(--accent); stroke-width: 2.5; }
-.chart .pt { fill: var(--accent); }
-.chart .ax { fill: var(--muted-t); font-size: 10px; font-family: var(--mono); }
+.chart .gl.th { stroke: var(--ox); stroke-opacity: .55; }
+.chart .trend { fill: none; stroke: var(--ox); stroke-width: 2.5; }
+.chart .pt { fill: var(--ox); }
+.chart .ax { fill: var(--muted); font-size: 13px; font-family: var(--font); font-weight: 500; }
+.chart svg { direction: ltr; }
 .mod-row { display: flex; flex-direction: column; gap: 8px; }
 .mod-row .row-item {
   display: flex; justify-content: space-between; gap: 10px; align-items: center;
   padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card2);
 }
 .mod-row .pct { font-family: var(--mono); color: var(--accent-t); font-weight: 700; }
-.sum-big { font-size: 42px; font-weight: 800; font-family: var(--mono); color: var(--accent-t); margin: 8px 0; }
+.sum-big { font-size: 72px; font-weight: 900; font-family: var(--font); color: var(--ox); margin: 8px 0; line-height: .9; }
 .sum-streak { display: flex; align-items: center; gap: 8px; font-size: 16px; }
 .celeb {
   position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden;
@@ -779,7 +775,7 @@ td.num, td:has(.n) {
 .btn.ghost { background: transparent; color: var(--ink); border: 2px solid var(--ink); }
 .choice, .seq .cell { background: var(--bone); border: 2px solid var(--ink); border-radius: 24px; color: var(--ink); }
 .choice.ok, .seq .cell.ok { background: var(--ox); color: var(--bone); border-color: var(--ox); }
-.choice.bad, .seq .cell.bad { background: var(--bone); color: var(--ink); border-color: var(--ox-2); }
+.choice.bad, .seq .cell.bad { background: var(--bone); color: var(--ink); border-color: var(--ink); }
 .choice b, .choice span, .seq .cell small { color: inherit; font-family: var(--font); }
 .kb { background: var(--line); border: 0; border-radius: 0 0 24px 24px; }
 .kb .w { color: var(--ink); }
@@ -816,18 +812,19 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   <div id="kidsHome"></div>
   <div id="kidsSettings" hidden>
     <header class="top"><p class="k" style="font-size:22px">הגדרות</p><button type="button" class="ib" id="setClose" aria-label="סגירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></header>
-    <h1>הרמונה</h1>
-    <div class="set-row"><span>צלילי משוב</span><button type="button" class="chip" id="setMute" aria-pressed="false">הצלילים דולקים</button></div>
-    <button type="button" class="ghost" id="openDrills">תרגילים למתקדמים</button>
-    <button type="button" class="ghost" id="openProgress">התקדמות</button>
-    <button type="button" class="ghost" data-share-app>שיתוף קישור</button>
-    <div class="home-install" id="installCard">
-      <button type="button" class="big" id="installBtn" hidden aria-label="התקן את האפליקציה">התקן את האפליקציה</button>
-      <p class="ios-hint" id="iosInstallHint" hidden>ב־iPhone/iPad: לחצו על שיתוף באפליקציית Safari ואז על הוסף למסך הבית.</p>
-      <p class="hint" id="installDone" hidden>האפליקציה כבר מותקנת.</p>
+    <div class="c-body">
+      <div class="set-row"><span>צלילי משוב</span><button type="button" class="chip" id="setMute" aria-pressed="false">הצלילים דולקים</button></div>
+      <button type="button" class="set-ln" id="openDrills"><span class="tx"><b>תרגילים למתקדמים</b><span class="st">מרווחים, מודוסים ודרגות</span></span><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M19 11H3M9 5l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <button type="button" class="set-ln" id="openProgress"><span class="tx"><b>התקדמות</b></span><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M19 11H3M9 5l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <button type="button" class="set-ln" data-share-app><span class="tx"><b>שיתוף קישור</b></span><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M19 11H3M9 5l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <div class="home-install" id="installCard">
+        <button type="button" class="big" id="installBtn" hidden aria-label="התקן את האפליקציה">התקן את האפליקציה</button>
+        <p class="ios-hint" id="iosInstallHint" hidden>ב־iPhone/iPad: לחצו על שיתוף באפליקציית Safari ואז על הוסף למסך הבית.</p>
+        <p class="hint" id="installDone" hidden>האפליקציה כבר מותקנת.</p>
+      </div>
+      <p class="set-privacy"><a href="privacy.html">מדיניות פרטיות</a></p>
+      <p class="home-credits hint">קרדיטים: צלילי פסנתר <bdi dir="ltr">Salamander Grand Piano V3</bdi> מאת<br><bdi dir="ltr">Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.</bdi></p>
     </div>
-    <p style="margin-top:24px"><a href="privacy.html">מדיניות פרטיות</a></p>
-    <p class="home-credits hint">קרדיטים: צלילי פסנתר <span dir="ltr">Salamander Grand Piano V3</span> מאת <span dir="ltr">Alexander Holm</span>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener" dir="ltr">CC BY 3.0</a>.</p>
   </div>
 </section>
 
@@ -836,53 +833,33 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   <div class="k-stage" id="kStage"></div>
 </section>
 
-<section class="screen wrap" id="screen-drills" data-screen="drills" hidden>
-  <div class="hud" id="homeHud"></div>
-  <header class="hello">
-    <div class="hello-copy">
-      <h1 id="homeTitle">תרגילים למתקדמים</h1>
-      <p class="lead" id="homeLead">כמה דקות של הרמוניה — מרווחים, מודוסים ודרגות.</p>
-    </div>
-    <button type="button" class="share-btn" data-share-app aria-label="שתף קישור להרמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg><span>שתף</span></button>
+<section class="screen c-screen" id="screen-drills" data-screen="drills" hidden>
+  <header class="top">
+    <button type="button" class="ib" id="backToPath" aria-label="חזרה למסלול"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+    <button type="button" class="ib" id="drillMute" aria-label="השתק" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18.2 7a7 7 0 0 1 0 10"/></svg></button>
   </header>
-  <div class="card">
-    <div class="qhead"><span>מטרה יומית</span><b id="homeGoalLabel">0/25</b></div>
-    <div class="goal-bar" id="homeGoalBar"><i id="homeGoalFill"></i></div>
-    <p class="hint" id="homeGoalMeta" style="text-align:start;margin-top:8px"></p>
-    <button type="button" class="btn xl" id="startPractice">התחל תרגול</button>
+  <div class="c-body">
+    <h1 id="homeTitle">תרגילים למתקדמים</h1>
+    <p class="lead" id="homeLead">כמה דקות של הרמוניה — מרווחים, מודוסים ודרגות.</p>
+    <p class="daily" id="homeGoalLabel">0/25</p>
+    <p class="daily" id="homeGoalMeta"></p>
+    <div id="homeTopics"></div>
+    <div id="homeWeak" hidden>
+      <p id="homeWeakText" class="hint"></p>
+    </div>
+    <button type="button" class="big" id="startPractice"><span>התחל תרגול</span><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M19 11H3M9 5l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
   </div>
-  <div class="topic-grid" id="homeTopics"></div>
-  <div class="card" id="homeWeak" hidden>
-    <div class="qhead"><span>כדאי לחזק</span></div>
-    <p id="homeWeakText" class="hint" style="text-align:start"></p>
-  </div>
-  <button type="button" class="btn ghost" id="backToPath">חזרה למסלול הלימוד</button>
 </section>
 
-<section class="screen wrap" id="screen-practice" data-screen="practice" hidden>
+<section class="screen c-screen" id="screen-practice" data-screen="practice" hidden>
 
-  <header>
-    <div>
-      <div class="brand-row">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M4 16V8l4 3 4-5 4 4 4-2v8H4z" stroke="#ffb020" stroke-width="1.8" stroke-linejoin="round"/>
-            <circle cx="12" cy="18.5" r="1.2" fill="#3ddc97"/>
-          </svg>
-        </div>
-        <div class="brand-text">
-          <b>הַרְמוֹנָה</b>
-          <span>משפחת מנטורה · תרגול הרמוניה</span>
-        </div>
-      </div>
-      <h1>תרגול הרמוניה א'</h1>
-      <p class="sub">מרווחים, מודוסים ודרגות כרומטיות · נבדק לפי שיטת הספר: כל שם שנשמע נכון מתקבל</p>
-    </div>
-    <div class="header-actions">
-      <button type="button" class="share-btn" data-share-app aria-label="שתף קישור להרמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg><span>שתף</span></button>
-      <div class="acct" id="acct" data-acct hidden></div>
-    </div>
+  <header class="top">
+    <button type="button" class="ib" id="practiceBack" aria-label="חזרה לתרגילים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+    <p class="k" id="practiceTitle">מרווחים</p>
+    <button type="button" class="ib" id="practiceMute" aria-label="השתק" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18.2 7a7 7 0 0 1 0 10"/></svg></button>
   </header>
+  <div class="c-body">
+  <p class="sub">מרווחים, מודוסים ודרגות כרומטיות · נבדק לפי שיטת הספר: כל שם שנשמע נכון מתקבל</p>
 
   <nav class="tabs" role="tablist" id="tabs"></nav>
 
@@ -895,7 +872,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   </section>
 
   <section class="card" id="card" aria-live="polite">
-    <div class="qhead"><span id="qtype"></span><span id="qcount"></span></div>
+    <div class="qhead"><span id="qtype"></span><span class="qmeta"><span id="qcount"></span><span class="combo" id="comboBar" hidden>רצף 0</span></span></div>
     <div class="prompt" id="prompt"></div>
     <div id="answer"></div>
     <div id="feedback"></div>
@@ -912,55 +889,51 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     <summary>טבלת עזר: המודוסים</summary>
     <div class="tbl"><table id="modetable"></table></div>
   </details>
+  </div>
 </section>
 
-<section class="screen wrap" id="screen-summary" data-screen="summary" hidden>
-  <div class="card" style="text-align:center;align-items:center">
-    <h1 style="font-size:28px;margin:0">סיכום סט</h1>
-    <div class="sum-big" id="sumPts">+0</div>
-    <p class="hint" id="sumAcc" style="margin:0"></p>
+<section class="screen c-screen" id="screen-summary" data-screen="summary" hidden>
+  <div class="c-body sum-body">
+    <h1>סיכום סט</h1>
+    <div class="sum-big" id="sumPts" dir="ltr">+0</div>
+    <p class="hint" id="sumAcc"></p>
     <div class="sum-streak" id="sumStreak" hidden><span></span></div>
-    <div class="btnrow" style="margin-top:16px;width:100%">
-      <button type="button" class="btn" id="sumAgain">עוד סט</button>
-      <button type="button" class="btn ghost" id="sumHome">לבית</button>
-      <button type="button" class="btn ghost" id="sumProg">להתקדמות</button>
-    </div>
+    <button type="button" class="big" id="sumAgain"><span>עוד סט</span><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M19 11H3M9 5l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button type="button" class="quiet" id="sumHome">לתרגילים</button>
+    <button type="button" class="quiet" id="sumProg">להתקדמות</button>
   </div>
 </section>
 
-<section class="screen wrap" id="screen-progress" data-screen="progress" hidden>
-  <div class="scr-h" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-    <h1 style="margin:0;font-size:28px">התקדמות</h1>
-    <div class="header-actions">
-      <button type="button" class="share-btn" data-share-app aria-label="שתף קישור להרמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg><span>שתף</span></button>
-      <span class="prog-meta" id="progMeta"></span>
-    </div>
-  </div>
-  <div class="hud" id="progHud"></div>
-  <div class="card k-pcard">
-    <div class="qhead"><span>מסלול הג׳אז שלי</span></div>
+<section class="screen c-screen" id="screen-progress" data-screen="progress" hidden>
+  <header class="top">
+    <button type="button" class="ib" id="progBack" aria-label="חזרה למסלול"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+  </header>
+  <div class="c-body">
+    <h1>התקדמות</h1>
+    <p class="hint prog-meta" id="progMeta"></p>
+    <p class="hint">מסלול הג׳אז שלי</p>
     <div id="progKids"></div>
-  </div>
-  <div class="card">
-    <div class="qhead"><span>שמירה בכל המכשירים</span></div>
-    <div class="acct" data-acct hidden></div>
-  </div>
-  <div class="card">
-    <div class="qhead"><span>מטרה יומית</span><b id="progGoalLabel">0/25</b></div>
-    <div class="goal-bar" id="progGoalBar"><i id="progGoalFill"></i></div>
-    <p class="hint" id="progGoalMeta" style="text-align:start;margin-top:8px"></p>
-  </div>
-  <div class="card">
-    <div class="qhead"><span>לפי נושא</span></div>
-    <div class="mod-row" id="progTopics"></div>
-  </div>
-  <div class="card">
-    <div class="qhead"><span>דיוק ב־14 הימים האחרונים</span></div>
-    <div class="chart" id="accChart"></div>
-  </div>
-  <div class="card">
-    <div class="qhead"><span>סטים אחרונים</span></div>
-    <ol class="hist" id="hist"></ol>
+    <div class="c-block">
+      <p class="block-lbl">שמירה בכל המכשירים</p>
+      <div class="acct" data-acct hidden></div>
+    </div>
+    <div class="c-block">
+      <p class="block-lbl">מטרה יומית</p>
+      <p class="daily" id="progGoalLabel">0/25</p>
+      <p class="hint" id="progGoalMeta"></p>
+    </div>
+    <div class="c-block">
+      <p class="block-lbl">לפי נושא</p>
+      <div class="mod-row" id="progTopics"></div>
+    </div>
+    <div class="c-block">
+      <p class="block-lbl">דיוק ב־14 הימים האחרונים</p>
+      <div class="chart" id="accChart"></div>
+    </div>
+    <div class="c-block">
+      <p class="block-lbl">סטים אחרונים</p>
+      <ol class="hist" id="hist"></ol>
+    </div>
   </div>
 </section>
 
@@ -1125,7 +1098,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       { id: 'iv-count', title: 'כמה חצאי טונים', gen(lv) {
         const iv = rnd(lv === 1 ? IV.filter(i => [0,2,4,5,7,9,11,12].includes(i.s)) : IV);
         return {
-          prompt: `כמה חצאי טונים יש ב־<span class="big">${S(iv)}</span>?<br><span style="font-size:15px;color:var(--muted)">${iv.he}</span>`,
+          prompt: `כמה חצאי טונים יש ב־<bdi class="big" dir="ltr">${S(iv)}</bdi>&#x200F;?<br><span style="font-size:15px;color:var(--muted)">${iv.he}</span>`,
           kind: 'choice', choices: [...Array(13).keys()].map(v => ({ label: String(v), value: v })),
           correct: iv.s,
           explain: () => ivHint(iv),
@@ -1152,7 +1125,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         const b = spellIv(a, iv, dir);
         const show = Math.abs(b.a) > 2 ? simple(pc(b)) : b;
         return {
-          prompt: `לחץ על התו שנמצא <b>${iv.he}</b> ${S(iv)}${arrow(dir)} ${dir > 0 ? 'מעל' : 'מתחת ל'}־<span class="big">${N(a)}</span>`,
+          prompt: `לחץ על התו שנמצא <b>${iv.he}</b> ${S(iv)}${arrow(dir)} ${dir > 0 ? 'מעל' : 'מתחת ל'}־<bdi class="big" dir="ltr">${N(a)}</bdi>`,
           kind: 'key', correct: pc(b),
           explain: () => `${N(a)} ${dir > 0 ? '+' : '−'} ${iv.s} חצאי טונים = ${N(show)}${sounds(show)}.`,
         };
@@ -1175,7 +1148,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       { id: 'md-build', title: 'בנה מודוס', gen(lv) {
         const { r, m, notes } = pickMode(lv);
         return {
-          prompt: `בחר את שבעת הצלילים של <span class="big n">${nm(r)} ${m.en}</span><br><span style="font-size:15px;color:var(--muted)">${m.he}</span>`,
+          prompt: `בחר את שבעת הצלילים של <bdi class="big n" dir="ltr">${nm(r)} ${m.en}</bdi><br><span style="font-size:15px;color:var(--muted)">${m.he}</span>`,
           kind: 'keys', correct: notes.map(pc),
           explain: () => `${m.he} = ${m.desc}.${seqHTML(notes, i => m.ch.includes(i) ? ' cur' : '')}<p style="font-size:13px;color:var(--muted)">מסומן: הצליל האופייני.</p>`,
         };
@@ -1194,7 +1167,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         const par = onLetter(r.l - (m.deg - 1), pc(r) - MAJ[m.deg - 1]);
         const show = Math.abs(par.a) > 1 ? simple(pc(par)) : par;
         return {
-          prompt: `מהו סולם האב (המז'ורי) של <span class="big n">${nm(r)} ${m.en}</span>?`,
+          prompt: `מהו סולם האב (המז'ורי) של <bdi class="big n" dir="ltr">${nm(r)} ${m.en}</bdi>&#x200F;?`,
           kind: 'key', correct: pc(par),
           explain: () => `${m.he} הוא מדרגה ${m.deg} בסולם האב. ${m.deg === 1 ? 'אותו צליל' : `יורדים ${MAJ[m.deg - 1]} חצאי טונים מ־${N(r)}`} ← ${N(show)} מז'ור${sounds(show)}.`,
         };
@@ -1203,7 +1176,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         const { r, m, notes } = pickMode(lv, x => x.ch.length);
         const two = m.ch.length > 1;
         return {
-          prompt: `מהו ${two ? 'אחד הצלילים האופייניים' : 'הצליל האופייני'} של <span class="big n">${nm(r)} ${m.en}</span>?`,
+          prompt: `מהו ${two ? 'אחד הצלילים האופייניים' : 'הצליל האופייני'} של <bdi class="big n" dir="ltr">${nm(r)} ${m.en}</bdi>&#x200F;?`,
           kind: 'key', correct: m.ch.map(i => pc(notes[i])),
           explain: () => `${m.he} = ${m.desc}. ${two ? 'הצלילים האופייניים' : 'הצליל האופייני'}: ${m.ch.map(i => N(notes[i])).join(' ו־')}.`,
         };
@@ -1270,6 +1243,8 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   let q = null, done = false, typeObj = null, session = 0;
 
   function renderTabs() {
+    const title = $('practiceTitle');
+    if (title && EX[st.topic]) title.textContent = EX[st.topic].title;
     $('tabs').innerHTML = Object.entries(EX).map(([k, t]) =>
       `<button class="tab" role="tab" id="tab-${k}" aria-selected="${st.topic === k}" data-k="${k}">${t.title}</button>`).join('');
     $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { st.topic = b.dataset.k; save(); renderAll(); });
@@ -1287,6 +1262,11 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     const L = [[1, 'קלה'], [2, 'בינונית'], [3, 'כמו בספר']];
     $('levels').innerHTML = L.map(([v, n]) => `<button class="chip" id="lv-${v}" aria-pressed="${st.level === v}" data-v="${v}">${n}</button>`).join('');
     $('levels').querySelectorAll('.chip').forEach(b => b.onclick = () => { st.level = +b.dataset.v; save(); renderLevels(); next(); });
+  }
+  const ARROW_L = '<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M19 11H3M9 5l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  function choicesClass(list) {
+    const pad = list.length > 4 && list.every(c => /^\d+$/.test(String(c.label)) && !c.sub);
+    return 'choices' + (pad ? ' numpad' : ' sentences');
   }
   function renderStats() {
     // kids-* entries are the learning path (stars/completions), not drill answers
@@ -1355,8 +1335,8 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       : 'לא נכון';
     $('feedback').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">${xpBit}<h3>${title}</h3><p>${html}</p></div>`;
     const cont = (award && award.sessionDone)
-      ? `<button class="btn" id="next">לסיכום הסט</button>`
-      : `<button class="btn" id="next">השאלה הבאה</button>`;
+      ? `<button class="big" id="next"><span>לסיכום הסט</span>${ARROW_L}</button>`
+      : `<button class="big" id="next"><span>השאלה הבאה</span>${ARROW_L}</button>`;
     $('actions').innerHTML = cont;
     $('next').onclick = () => {
       if (award && award.sessionDone && window.HPGame) HPGame.showSummary();
@@ -1377,7 +1357,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     $('prompt').innerHTML = q.prompt;
 
     if (q.kind === 'choice') {
-      const box = document.createElement('div'); box.className = 'choices';
+      const box = document.createElement('div'); box.className = choicesClass(q.choices);
       box.innerHTML = q.choices.map((c, i) => `<button class="choice" id="ch-${i}" data-i="${i}"><b>${c.label}</b>${c.sub ? `<span>${c.sub}</span>` : ''}</button>`).join('');
       $('answer').appendChild(box);
       box.querySelectorAll('.choice').forEach(b => b.onclick = () => {
@@ -1390,7 +1370,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     }
     if (q.kind === 'multi') {
       const sel = new Set(), want = new Set(q.correct);
-      const box = document.createElement('div'); box.className = 'choices';
+      const box = document.createElement('div'); box.className = choicesClass(q.choices);
       box.innerHTML = q.choices.map((c, i) => `<button class="choice" id="ch-${i}" data-i="${i}" aria-pressed="false"><b>${c.label}</b></button>`).join('');
       $('answer').appendChild(box);
       box.querySelectorAll('.choice').forEach(b => b.onclick = () => {
@@ -1399,7 +1379,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         if (sel.has(v)) sel.delete(v); else sel.add(v);
         b.classList.toggle('sel', sel.has(v)); b.setAttribute('aria-pressed', sel.has(v));
       });
-      $('actions').innerHTML = `<button class="btn" id="check">בדוק</button>`;
+      $('actions').innerHTML = `<button class="big" id="check"><span>בדוק</span>${ARROW_L}</button>`;
       $('check').onclick = () => {
         if (done) return;
         const ok = sel.size === want.size && [...sel].every(v => want.has(v));
@@ -1435,7 +1415,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       });
       $('answer').appendChild(kb.wrap);
       $('answer').insertAdjacentHTML('beforeend', '<p class="hint">בחר 7 צלילים (מכל אוקטבה) ולחץ "בדוק". לחיצה נוספת על אותו צליל מבטלת.</p>');
-      $('actions').innerHTML = `<button class="btn" id="check">בדוק</button>`;
+      $('actions').innerHTML = `<button class="big" id="check"><span>בדוק</span>${ARROW_L}</button>`;
       $('check').onclick = () => {
         if (done) return;
         const ok = sel.size === want.size && [...sel].every(p => want.has(p));

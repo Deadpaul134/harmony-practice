@@ -22,9 +22,37 @@
   let routeName = 'home';
   let lastLevel = 1;
 
+  const MUTE_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 10l5 5M21 10l-5 5"/></svg>';
+  const MUTE_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18.2 7a7 7 0 0 1 0 10"/></svg>';
+  function paintMute(btn) {
+    if (!btn) return;
+    const mute = !!st().mute;
+    btn.innerHTML = mute ? MUTE_ON : MUTE_OFF;
+    btn.setAttribute('aria-label', mute ? 'הפעל צלילים' : 'השתק');
+    btn.setAttribute('aria-pressed', mute ? 'true' : 'false');
+  }
+  function bindScreenMute(id) {
+    const b = $(id);
+    if (!b) return;
+    b.onclick = function () {
+      st().mute = !st().mute;
+      if (audio()) audio().setMute(st().mute);
+      save();
+      paintMute($('drillMute'));
+      paintMute($('practiceMute'));
+      const chip = $('setMute');
+      if (chip) {
+        chip.textContent = st().mute ? 'הצלילים כבויים' : 'הצלילים דולקים';
+        chip.setAttribute('aria-pressed', st().mute ? 'true' : 'false');
+      }
+    };
+    paintMute(b);
+  }
+
   G.route = function (name) {
     routeName = name;
     G.clearCelebrations();
+    document.body.classList.toggle('c-app', name === 'drills' || name === 'practice' || name === 'progress' || name === 'summary');
     ROUTES.forEach(function (id) {
       const el = $('screen-' + id);
       if (el) el.hidden = id !== name;
@@ -80,16 +108,14 @@
   }
 
   G.refreshHud = function () {
-    const host = $('practiceHud');
-    if (host) { host.innerHTML = hudHTML(); bindMute(host); }
     const combo = $('comboBar');
     if (combo) {
-      const run = st().run | 0;
-      const hot = run >= 5;
-      combo.className = 'combo' + (hot ? ' hot' : '') + (run ? ' bump' : '');
-      combo.innerHTML = '<span>רצף</span><b>' + run + '</b><span class="bar"><i style="width:' + Math.min(100, run * 12) + '%"></i></span>';
+      combo.className = 'combo';
+      combo.textContent = 'רצף ' + (st().run | 0);
       combo.hidden = false;
     }
+    paintMute($('drillMute'));
+    paintMute($('practiceMute'));
   };
 
   /* home = kids learning path; also refresh the drills screen data */
@@ -102,11 +128,10 @@
   G.renderDrills = function () {
     const C = core(); if (!C) return;
     const s = st();
-    $('homeHud').innerHTML = hudHTML();
-    bindMute($('homeHud'));
     const day = C.dailyProgress(s);
     $('homeGoalLabel').textContent = day.answered + '/' + day.goal;
-    $('homeGoalFill').style.width = Math.min(100, Math.round(100 * day.answered / day.goal)) + '%';
+    const homeFill = $('homeGoalFill');
+    if (homeFill) homeFill.style.width = Math.min(100, Math.round(100 * day.answered / day.goal)) + '%';
     $('homeGoalMeta').textContent = day.done
       ? 'המטרה הושלמה להיום. אפשר להמשיך לתרגל חופשי.'
       : 'עוד ' + Math.max(0, day.goal - day.answered) + ' שאלות למטרה היומית · רצף ' + C.effectiveStreak(s.streak, C.today()) + ' ימים';
@@ -115,9 +140,9 @@
       const ids = (hp().EX && hp().EX[k]) ? hp().EX[k].types.map(function (t) { return t.id; }) : [];
       const acc = C.topicAccuracy(s.stats, ids);
       const pct = acc.pct == null ? '—' : acc.pct + '%';
-      return '<button type="button" class="topic-card" data-topic="' + k + '"><b>' + TOPIC_HE[k] + '</b><span>' + TOPIC_DESC[k] + '</span><span class="pct">דיוק ' + pct + (acc.t ? ' · ' + acc.t + ' שאלות' : '') + '</span></button>';
+      return '<button type="button" class="dln" data-topic="' + k + '"><span class="tx"><b>' + TOPIC_HE[k] + '</b><span class="st">' + TOPIC_DESC[k] + '</span></span><span class="acc">דיוק ' + pct + (acc.t ? ' · ' + acc.t + ' שאלות' : '') + '</span></button>';
     }).join('');
-    topics.querySelectorAll('.topic-card').forEach(function (b) {
+    topics.querySelectorAll('[data-topic]').forEach(function (b) {
       b.onclick = function () {
         hp().setTopic(b.dataset.topic);
         G.route('practice');
@@ -142,20 +167,20 @@
       box.hidden = false;
       $('homeWeakText').textContent = title + ' · ' + Math.round(100 * worst) + '% הצלחה';
     } else box.hidden = true;
+    paintMute($('drillMute'));
   };
 
   G.renderProgress = function () {
     const C = core(); if (!C) return;
     const s = st();
     const xp = C.xpLevel(s.points | 0);
-    $('progHud').innerHTML = hudHTML();
-    bindMute($('progHud'));
     if (kids() && kids().renderProgress) kids().renderProgress();
     const played = Object.keys(s.days || {}).filter(function (k) { return (s.days[k].answered | 0) > 0; }).length;
     $('progMeta').textContent = played + ' ימי אימון · שיא רצף ' + (s.streak.best | 0) + ' · רמה ' + xp.level;
     const day = C.dailyProgress(s);
     $('progGoalLabel').textContent = day.answered + '/' + day.goal;
-    $('progGoalFill').style.width = Math.min(100, Math.round(100 * day.answered / day.goal)) + '%';
+    const progFill = $('progGoalFill');
+    if (progFill) progFill.style.width = Math.min(100, Math.round(100 * day.answered / day.goal)) + '%';
     $('progGoalMeta').textContent = 'היום: ' + day.correct + ' נכונות מתוך ' + day.answered + ' · ' + (day.points | 0) + ' נקודות';
 
     $('progTopics').innerHTML = Object.keys(TOPIC_HE).map(function (k) {
@@ -175,22 +200,22 @@
       pts.push({ k: k, acc: d && d.answered ? d.correct / d.answered : null, n: d ? d.answered : 0 });
     }
     if (!pts.some(function (p) { return p.acc != null; })) {
-      host.innerHTML = '<div class="hint">אחרי התרגול הראשון יופיע כאן גרף</div>';
+      host.innerHTML = '<p class="hint">אחרי התרגול הראשון יופיע כאן גרף</p>';
     } else {
-      const W = 640, H = 180, L = 36, R = 16, Tp = 12, B = 28, iw = W - L - R, ih = H - Tp - B;
+      const W = 640, H = 180, L = 44, R = 12, Tp = 16, B = 12, iw = W - L - R, ih = H - Tp - B;
       const x = function (i) { return L + i * iw / 13; };
       const y = function (a) { return Tp + (1 - a) * ih; };
-      let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="גרף דיוק יומי">';
+      let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" dir="ltr" role="img" aria-label="גרף דיוק יומי">';
       [0, 0.5, 0.85, 1].forEach(function (a) {
         svg += '<line class="gl' + (a === 0.85 ? ' th' : '') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(a) + '" y2="' + y(a) + '"/>';
-        svg += '<text class="ax" x="4" y="' + (y(a) + 3) + '">' + Math.round(a * 100) + '</text>';
+        svg += '<text class="ax" x="' + (L - 8) + '" y="' + (y(a) + 4) + '" text-anchor="end">' + Math.round(a * 100) + '</text>';
       });
       let path = '';
       pts.forEach(function (p, i) {
         if (p.acc == null) return;
         path += (path ? 'L' : 'M') + x(i) + ' ' + y(p.acc);
       });
-      if (path) svg += '<path class="ln" d="' + path + '"/>';
+      if (path) svg += '<path class="trend" fill="none" d="' + path + '"/>';
       pts.forEach(function (p, i) {
         if (p.acc == null) return;
         svg += '<circle class="pt" cx="' + x(i) + '" cy="' + y(p.acc) + '" r="3.5"/>';
@@ -204,7 +229,7 @@
       ? log.map(function (e) {
           const d = new Date(e.ts);
           const pct = e.n ? Math.round(100 * e.ok / e.n) : 0;
-          return '<li><span class="kind">' + (LOG_HE[e.topic] || e.topic) + '</span><span class="muted small">' + d.getDate() + '.' + (d.getMonth() + 1) + '</span><b>+' + e.points + '</b><span class="muted small">' + e.ok + '/' + e.n + ' · ' + pct + '%</span></li>';
+          return '<li><span class="kind">' + (LOG_HE[e.topic] || e.topic) + '</span><span class="muted small">' + d.getDate() + '.' + (d.getMonth() + 1) + '</span><b><bdi dir="ltr">+' + e.points + '</bdi></b><span class="muted small">' + e.ok + '/' + e.n + ' · ' + pct + '%</span></li>';
         }).join('')
       : '<li class="empty">עוד אין סטים. מתחילים מהבית או מהתרגול.</li>';
   };
@@ -256,34 +281,13 @@
   };
   function celebrate() {
     G.clearCelebrations();
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const layer = document.createElement('div');
-    layer.className = 'celeb'; layer.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < 18; i++) {
-      const d = document.createElement('i');
-      d.style.left = Math.random() * 100 + '%';
-      d.style.background = i % 3 ? 'var(--accent)' : 'var(--good)';
-      d.style.animationDelay = (Math.random() * 0.4) + 's';
-      layer.appendChild(d);
-    }
-    document.body.appendChild(layer);
-    celebTimer = setTimeout(function () { G.clearCelebrations(); }, 1200);
   }
   function softCelebrate() { /* combo glow only via refreshHud */ }
 
   G.init = function () {
     if (audio()) audio().setMute(!!st().mute);
-    // practice HUD + combo slot
-    const practice = $('screen-practice');
-    if (practice && !$('practiceHud')) {
-      const hud = document.createElement('div');
-      hud.className = 'hud'; hud.id = 'practiceHud';
-      practice.insertBefore(hud, practice.firstChild);
-      const combo = document.createElement('div');
-      combo.className = 'combo'; combo.id = 'comboBar'; combo.hidden = true;
-      const card = $('card');
-      if (card && card.parentNode) card.parentNode.insertBefore(combo, card);
-    }
+    bindScreenMute('drillMute');
+    bindScreenMute('practiceMute');
     document.querySelectorAll('.nav-i').forEach(function (b) {
       b.onclick = function () { G.route(b.dataset.route); };
     });
@@ -297,6 +301,10 @@
     if (od) od.onclick = function () { G.route('drills'); };
     const bp = $('backToPath');
     if (bp) bp.onclick = function () { G.route('home'); };
+    const practiceBack = $('practiceBack');
+    if (practiceBack) practiceBack.onclick = function () { G.route('drills'); };
+    const progBack = $('progBack');
+    if (progBack) progBack.onclick = function () { G.route('home'); };
     const sumProg = $('sumProg');
     if (sumProg) sumProg.onclick = function () { G.route('progress'); };
 

@@ -319,6 +319,8 @@
       const span = a === b ? `עולם ${a}` : `עולמות <span dir="ltr">${a}–${b}</span>`;
       lock = `<div class="locked"><span class="n" aria-hidden="true"></span><div><b>${span} · נפתחים לפי הסדר</b><p class="lbl">${locked.map((ws) => esc(ws.world.title)).join(' · ')}</p></div></div>`;
     }
+    /* Always after the world list and the locked line, including when nothing is locked. */
+    const drillsRow = `<button type="button" class="pdrill" data-drills><span>תרגילים למתקדמים</span>${SVG.arrowL}</button>`;
     const doneLine2 = next || side ? '' : '<p class="lbl" style="margin-top:var(--s4);font-size:var(--t2)">סיימתם את המסלול.</p>';
     return `<header class="top"><span class="k" style="font-size:var(--t3)">הרמונה</span><button type="button" class="ib" data-settings aria-label="הגדרות">${SVG.gear}</button></header>
       <main class="pad" style="padding-bottom:var(--s4)">
@@ -328,6 +330,7 @@
         ${button ? `<div style="margin-top:var(--s5)">${button}</div>` : ''}
         ${doneLine2}
         <nav class="wl" aria-label="עולמות">${rows}${lock}</nav>
+        ${drillsRow}
       </main>`;
   }
 
@@ -418,6 +421,8 @@
   function bindHome(host) {
     const set = host.querySelector('[data-settings]');
     if (set) set.onclick = () => { const box = $('kidsSettings'); if (box) box.hidden = false; syncMute(); };
+    const drills = host.querySelector('[data-drills]');
+    if (drills) drills.onclick = () => { if (window.HPGame) HPGame.route('drills'); };
     const back = host.querySelector('[data-back]');
     if (back) back.onclick = () => { view = { name: 'path', world: null, mark: false, pick: null, confirm: null, saved: '' }; KU.renderHome(); };
     host.querySelectorAll('[data-world]').forEach((b) => {
@@ -481,8 +486,12 @@
     const host = $('progKids'); if (!host) return;
     const s = st();
     const tot = K.totals(s, LESSONS);
-    const rows = K.worldSummary(s, WORLDS, LESSONS).map((ws) =>
-      `<div class="k-prow"><b>${esc(ws.world.title)}</b><span>${ws.done} מתוך ${ws.lessons.length}${ws.known ? ' · ' + ws.known + ' ידוע' : ''}</span></div>`).join('');
+    const next = nextLesson();
+    const reach = next ? next.world : WORLDS[WORLDS.length - 1].id;
+    const rows = K.worldSummary(s, WORLDS, LESSONS).map((ws) => {
+      const quiet = ws.world.id > reach ? ' is-locked' : '';
+      return `<div class="k-prow${quiet}"><b>${esc(ws.world.title)}</b><span>${ws.done} מתוך ${ws.lessons.length}${ws.known ? ' · ' + ws.known + ' ידוע' : ''}</span></div>`;
+    }).join('');
     host.innerHTML = `<div class="k-psum"><div><b>${tot.done}/${tot.count}</b><span>הושלמו</span></div><div><b>${tot.known}</b><span>ידוע</span></div></div>${rows}`;
   };
 
