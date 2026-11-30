@@ -1400,6 +1400,8 @@ check('shell bar, history back, and the settings screen', () => {
   assert.ok(gui.includes("name === 'drills' || name === 'settings'"), 'progress keeps the page margin');
   assert.ok(!gui.includes('name === \'progress\' || name === \'settings\' || name === \'summary\''));
   assert.ok(css.includes('.shell-top,\n  #kidsHome.home .count'), 'desktop top bar and count share the column');
+  assert.ok(css.includes('body.c-path, body.in-lesson, body.c-prac, body.c-page { padding: 0; }'));
+  assert.ok(css.includes('#screen-progress,\n#screen-summary {\n  padding-left: max(16px'));
   assert.ok(css.includes('height: 66px'), 'bar is 66px');
   assert.ok(css.includes('body.shell-off .shell-nav'), 'bar can leave the screen');
   assert.ok(css.includes('button, input, select, textarea { font-family: inherit; }'), 'controls inherit the Hebrew face');
@@ -1565,11 +1567,29 @@ check('shell bar, history back, and the settings screen', () => {
       today: function () { return '2026-11-30'; },
     },
   };
-  context.__hp = { st: { days: {}, streak: { best: 0 }, points: 0, stats: {}, log: [], mute: false, session: null }, persist: function () {}, EX: {} };
+  let quizBuilt = 0;
+  let quizN = 1;
+  let hashPaints = 0;
+  context.__hp = {
+    st: { days: {}, streak: { best: 0 }, points: 0, stats: {}, log: [], mute: false, session: null },
+    persist: function () {},
+    EX: {},
+    renderAll: function () { quizBuilt++; quizN++; },
+  };
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'kids-ui.js'), 'utf8'), context, { filename: 'kids-ui.js' });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'game-ui.js'), 'utf8'), context, { filename: 'game-ui.js' });
   context.HPGame.init();
+  const route = context.HPGame.route;
+  context.HPGame.route = function (name, opt) {
+    if (opt && opt.fromHash) hashPaints++;
+    return route.apply(this, arguments);
+  };
   function shown(id) { return els['screen-' + id] && els['screen-' + id].hidden === false; }
+  function flushHash() { (listeners.hashchange || []).forEach(function (fn) { fn(); }); }
+  function barX() {
+    const inset = classes.has('c-path') || classes.has('c-prac') || classes.has('c-page') || classes.has('in-lesson') ? 0 : 16;
+    return { gear: inset + 12, word: 390 - inset - 16 };
+  }
   assert.ok(shown('home'), 'home is showing');
   assert.ok(!classes.has('shell-off'), 'bar on home');
   assert.ok(nav[0]._on && !nav[1]._on && !nav[2]._on, 'learning item is active');
@@ -1603,6 +1623,24 @@ check('shell bar, history back, and the settings screen', () => {
   assert.ok(keys.length >= 15, 'two octaves are built');
   const keyW = parseFloat(String(keys[0].style.flex).replace(/[^0-9.]/g, ''));
   assert.ok(keyW >= 40, 'key width at 390 is ' + keyW);
+  const bars = [];
+  ['home', 'drills', 'progress', 'settings', 'summary'].forEach(function (name) {
+    context.HPGame.route(name);
+    flushHash();
+    bars.push(name + JSON.stringify(barX()));
+  });
+  assert.strictEqual(new Set(bars.map(function (s) { return s.replace(/^[a-z]+/, ''); })).size, 1, bars.join(' '));
+  assert.deepStrictEqual(barX(), { gear: 12, word: 374 });
+  hashPaints = 0;
+  quizBuilt = 0;
+  quizN = 1;
+  context.HPGame.route('practice');
+  flushHash();
+  assert.strictEqual(quizBuilt, 1, 'a practice quiz is built once');
+  assert.strictEqual(quizN, 2, 'שאלה 2, the same counter as before the double paint');
+  assert.strictEqual(hashPaints, 0, 'the matching hashchange does not paint again');
+  context.history.back();
+  assert.strictEqual(hashPaints, 1, 'back still paints the previous screen');
 });
 
 console.log(`\n${passed} kids checks passed`);

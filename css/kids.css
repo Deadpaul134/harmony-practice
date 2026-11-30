@@ -31,7 +31,12 @@
   --f: "Noto Sans Hebrew", sans-serif;
 }
 
-body.c-path, body.in-lesson, body.c-prac { padding: 0; }
+body.c-path, body.in-lesson, body.c-prac, body.c-page { padding: 0; }
+#screen-progress,
+#screen-summary {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
 body.c-path { background: var(--ox); color: var(--bone); }
 body.in-lesson, body.c-prac { background: var(--bone); color: var(--ink); }
 .app-shell { padding-bottom: 0; }
@@ -360,6 +365,8 @@ body.c-prac .sec button.on { font-weight: 900; color: var(--ink); }
   #kidsHome.home .sheet-in { width: min(680px, 100%); margin-inline: auto; }
   #screen-drills .lb,
   #screen-settings { max-width: 680px; margin-inline: auto; width: 100%; }
+  #screen-progress,
+  #screen-summary { padding-left: 0; padding-right: 0; }
   #screen-lesson .lb { max-width: 744px; margin-inline: auto; width: 100%; padding: var(--s5) var(--s6) var(--s4); }
   #screen-lesson .lt { max-width: 744px; margin-inline: auto; width: 100%; }
   .c-kb { height: 260px; margin-inline: 0; }

@@ -53,6 +53,7 @@
     if (back) back.hidden = name !== 'settings';
     document.body.classList.toggle('c-path', name === 'home');
     document.body.classList.toggle('c-prac', name === 'drills' || name === 'settings');
+    document.body.classList.toggle('c-page', name === 'progress' || name === 'summary');
     document.body.classList.toggle('in-lesson', name === 'lesson');
     document.body.classList.toggle('in-quiz', name === 'practice');
     if (name !== 'home') document.body.classList.remove('is-mark');
@@ -64,11 +65,15 @@
     if (name === 'progress') G.renderProgress();
     if (kids() && kids().onRoute) kids().onRoute(name);
     G.syncShell();
+    painted = true;
     if (name !== 'lesson') window.scrollTo(0, 0);
   }
+  let painted = false;
   function onHash() {
     const name = parseRoute(location.hash);
     if (!name) return;
+    /* G.route already painted this hash. A second paint would build another quiz question. */
+    if (painted && name === routeName) return;
     G.route(name, { fromHash: true });
   }
   /* Each screen change sets the hash, which pushes a history entry. The screen is shown
