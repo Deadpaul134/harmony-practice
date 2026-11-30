@@ -1401,7 +1401,10 @@ check('shell bar, history back, and the settings screen', () => {
   assert.ok(!gui.includes('name === \'progress\' || name === \'settings\' || name === \'summary\''));
   assert.ok(css.includes('.shell-top,\n  #kidsHome.home .count'), 'desktop top bar and count share the column');
   assert.ok(css.includes('body.c-path, body.in-lesson, body.c-prac, body.c-page { padding: 0; }'));
-  assert.ok(css.includes('#screen-progress,\n#screen-summary {\n  padding-left: max(16px'));
+  assert.ok(css.includes('padding-top: max(20px, env(safe-area-inset-top, 0px))'), 'progress and summary keep the 20px top');
+  assert.ok(css.includes('padding-bottom: max(48px, env(safe-area-inset-bottom, 0px))'), '48px above the bottom bar');
+  assert.strictEqual(56 + 20, 76, 'progress title y at 390');
+  assert.strictEqual(56 + 20 + 18, 94, 'summary heading y, under the card padding');
   assert.ok(css.includes('height: 66px'), 'bar is 66px');
   assert.ok(css.includes('body.shell-off .shell-nav'), 'bar can leave the screen');
   assert.ok(css.includes('button, input, select, textarea { font-family: inherit; }'), 'controls inherit the Hebrew face');
@@ -1615,6 +1618,8 @@ check('shell bar, history back, and the settings screen', () => {
   assert.ok(classes.has('is-mark') && classes.has('shell-off'), 'bar leaves in mark mode');
   context.HPKids._test.setMark(false);
   assert.ok(!classes.has('shell-off'), 'bar returns when mark mode ends');
+  context.HPGame.route('home');
+  const homeStack = stack.slice();
   const l14 = LESSONS.findIndex(function (l) { return l.id === 'L14'; });
   context.HPKids.open(l14, { idx: l14, phase: 'try', i: 1, firstOk: 0, quizPts: 0 });
   assert.ok(shown('lesson'), 'opening from home shows the lesson before hashchange');
@@ -1623,6 +1628,11 @@ check('shell bar, history back, and the settings screen', () => {
   assert.ok(keys.length >= 15, 'two octaves are built');
   const keyW = parseFloat(String(keys[0].style.flex).replace(/[^0-9.]/g, ''));
   assert.ok(keyW >= 40, 'key width at 390 is ' + keyW);
+  els['screen-lesson'].querySelector('.k-close').onclick();
+  assert.deepStrictEqual(stack, homeStack, '× pops the lesson instead of writing a second #home');
+  assert.strictEqual(hash, '#home');
+  assert.ok(shown('home') && !shown('lesson'), '× does not leave the lesson open');
+  assert.ok(!(stack.length >= 2 && stack[stack.length - 1] === '#home' && stack[stack.length - 2] === '#home'), 'one back is not spent on a duplicate home');
   const bars = [];
   ['home', 'drills', 'progress', 'settings', 'summary'].forEach(function (name) {
     context.HPGame.route(name);

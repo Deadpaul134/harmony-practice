@@ -673,7 +673,8 @@
     view.mark = false;
     view.pick = null;
     view.confirm = null;
-    if (window.HPGame) HPGame.route('home', { replace: true });
+    if (window.HPGame && HPGame.exitLessonHome) HPGame.exitLessonHome();
+    else if (window.HPGame) HPGame.route('home', { replace: true });
   }
 
   function stepsBar() {

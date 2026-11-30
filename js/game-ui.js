@@ -36,7 +36,9 @@
     const mark = document.body.classList.contains('is-mark');
     document.body.classList.toggle('shell-off', !G.shellOpen(routeName, mark));
   };
+  let lessonFrom = null;
   function paint(name) {
+    if (name === 'lesson' && routeName !== 'lesson') lessonFrom = routeName;
     routeName = name;
     G.clearCelebrations();
     ROUTES.forEach(function (id) {
@@ -92,6 +94,14 @@
       }
     }
     paint(name);
+  };
+  /* × from a lesson opened on the path: pop back to the home entry already there.
+     Replacing #lesson with #home left #home twice, so the first back was a no-op. */
+  G.exitLessonHome = function () {
+    const from = lessonFrom;
+    lessonFrom = null;
+    if (from === 'home' && history.length > 1) history.back();
+    else G.route('home', { replace: true });
   };
 
   function hudHTML() {
