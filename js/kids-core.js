@@ -32,29 +32,34 @@
     return e.t > 0 && e.r <= 0;
   };
 
+  /* Off the path: still in the book and in storage, but not shown, not counted,
+     and not a link in the unlock chain. Skipping one does not write t or r. */
+  function chainSkip(lesson) { return !!(lesson && (lesson.side || lesson.off)); }
+
   /* Side lessons unlock from lesson.unlockAfter, render after lesson.after,
-     and never become «הבא בתור». */
+     and never become «הבא בתור». Lessons with off:true are not on the path. */
   K.unlocked = function (st, lessons, idx) {
     const lesson = lessons[idx];
-    if (!lesson) return false;
+    if (!lesson || lesson.off) return false;
     if (lesson.side) return !lesson.unlockAfter || K.done(st, lesson.unlockAfter);
     for (let i = idx - 1; i >= 0; i--) {
-      if (lessons[i].side) continue;
+      if (chainSkip(lessons[i])) continue;
       return K.done(st, lessons[i].id);
     }
     return true;
   };
 
-  /* First unlocked main-path lesson not yet passed. Side lessons are skipped.
-     `extra` is an optional id→true map of lessons that will be passed (confirm preview). */
+  /* First unlocked main-path lesson not yet passed. Side lessons and lessons
+     that left the path are skipped. `extra` is an optional id→true map of
+     lessons that will be passed (confirm preview). */
   K.nextIndexSkipping = function (st, lessons, extra) {
     const pass = function (id) { return K.done(st, id) || !!(extra && extra[id]); };
     for (let i = 0; i < lessons.length; i++) {
-      if (lessons[i].side) continue;
+      if (chainSkip(lessons[i])) continue;
       if (pass(lessons[i].id)) continue;
       let prevOk = true;
       for (let j = i - 1; j >= 0; j--) {
-        if (lessons[j].side) continue;
+        if (chainSkip(lessons[j])) continue;
         prevOk = pass(lessons[j].id);
         break;
       }
@@ -64,18 +69,22 @@
   };
   K.nextIndex = function (st, lessons) { return K.nextIndexSkipping(st, lessons, null); };
 
-  /* Next main-path lesson after idx, or null. Skips side lessons. */
+  /* Next main-path lesson after idx, or null. Skips side lessons and lessons off the path. */
   K.nextMainId = function (lessons, idx) {
     for (let i = idx + 1; i < lessons.length; i++) {
-      if (!lessons[i].side) return lessons[i].id;
+      if (!chainSkip(lessons[i])) return lessons[i].id;
     }
     return null;
   };
 
-  /* Map order: main path, with each side lesson inserted after its `after` lesson. */
+  /* Map order: main path, with each side lesson inserted after its `after` lesson.
+     Lessons off the path are omitted, so the map has no empty holes. */
   K.displayOrder = function (lessons) {
     const main = [], sides = [];
-    lessons.forEach(function (l) { (l.side ? sides : main).push(l); });
+    lessons.forEach(function (l) {
+      if (l.off) return;
+      (l.side ? sides : main).push(l);
+    });
     const out = [], placed = {};
     main.forEach(function (l) {
       out.push(l);
@@ -87,7 +96,7 @@
     return out;
   };
   K.mainLessons = function (lessons) {
-    return lessons.filter(function (l) { return !l.side; });
+    return lessons.filter(function (l) { return !l.side && !l.off; });
   };
 
   K.starsFor = function (firstTryCorrect, total) {

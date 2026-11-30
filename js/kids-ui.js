@@ -288,6 +288,14 @@
       <p class="note">${note}</p></div>`;
   }
 
+  function sectionNav(active) {
+    const item = (id, label) => {
+      const on = active === id;
+      return `<button type="button" class="${on ? 'on' : ''}" data-section="${id}"${on ? ' aria-current="page"' : ''}>${label}</button>`;
+    };
+    return `<nav class="sec" aria-label="סקשנים">${item('home', 'לימוד והסברה')}${item('drills', 'תרגול')}</nav>`;
+  }
+
   function renderPath() {
     const s = st();
     const tot = K.totals(s, LESSONS);
@@ -321,6 +329,7 @@
     }
     const doneLine2 = next || side ? '' : '<p class="lbl" style="margin-top:var(--s4);font-size:var(--t2)">סיימתם את המסלול.</p>';
     return `<header class="top"><span class="k" style="font-size:var(--t3)">הרמונה</span><button type="button" class="ib" data-settings aria-label="הגדרות">${SVG.gear}</button></header>
+      ${sectionNav('home')}
       <main class="pad" style="padding-bottom:var(--s4)">
         <p class="lbl" style="margin-top:var(--s2)">המסלול · אתם כאן</p>
         <div class="hero"><span class="h">${heroW.id}</span><div style="padding-bottom:var(--s2)"><p class="k" style="font-size:var(--t4)">עולם</p><p style="font-size:var(--t3)">${esc(heroW.title)}</p></div></div>
@@ -417,7 +426,10 @@
   };
   function bindHome(host) {
     const set = host.querySelector('[data-settings]');
-    if (set) set.onclick = () => { const box = $('kidsSettings'); if (box) box.hidden = false; syncMute(); };
+    if (set) set.onclick = () => KU.openSettings();
+    host.querySelectorAll('[data-section="drills"]').forEach((b) => {
+      b.onclick = () => { if (window.HPGame) HPGame.route('drills'); };
+    });
     const back = host.querySelector('[data-back]');
     if (back) back.onclick = () => { view = { name: 'path', world: null, mark: false, pick: null, confirm: null, saved: '' }; KU.renderHome(); };
     host.querySelectorAll('[data-world]').forEach((b) => {
@@ -519,10 +531,9 @@
   KU.onRoute = function (name) {
     document.body.classList.toggle('in-lesson', name === 'lesson');
     document.body.classList.toggle('c-path', name === 'home');
-    if (name !== 'home') {
-      document.body.classList.remove('c-map');
-      const box = $('kidsSettings'); if (box) box.hidden = true;
-    }
+    document.body.classList.toggle('c-prac', name === 'drills');
+    if (name !== 'home') document.body.classList.remove('c-map');
+    const box = $('kidsSettings'); if (box) box.hidden = true;
     if (name !== 'lesson') { stopSound(); if (name === 'home') KU.renderHome(); }
     if (name === 'lesson' && !L) { setTimeout(() => HPGame.route('home'), 0); }
   };
@@ -868,6 +879,11 @@
     if (e.key === 'Escape' && L && document.body.classList.contains('in-lesson')) exitLesson();
   });
 
+  KU.openSettings = function () {
+    const box = $('kidsSettings');
+    if (box) box.hidden = false;
+    syncMute();
+  };
   function syncMute() {
     const b = $('setMute');
     if (!b || !hp()) return;

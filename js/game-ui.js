@@ -98,50 +98,29 @@
     if (kids() && routeName === 'home') kids().renderHome();
   };
 
-  /* "advanced drills" screen (the former home) */
+  /* "advanced drills" screen: the תרגול section */
   G.renderDrills = function () {
     const C = core(); if (!C) return;
     const s = st();
-    $('homeHud').innerHTML = hudHTML();
-    bindMute($('homeHud'));
     const day = C.dailyProgress(s);
-    $('homeGoalLabel').textContent = day.answered + '/' + day.goal;
-    $('homeGoalFill').style.width = Math.min(100, Math.round(100 * day.answered / day.goal)) + '%';
-    $('homeGoalMeta').textContent = day.done
+    const meta = $('homeGoalMeta');
+    if (meta) meta.textContent = day.done
       ? 'המטרה הושלמה להיום. אפשר להמשיך לתרגל חופשי.'
       : 'עוד ' + Math.max(0, day.goal - day.answered) + ' שאלות למטרה היומית · רצף ' + C.effectiveStreak(s.streak, C.today()) + ' ימים';
     const topics = $('homeTopics');
+    if (!topics) return;
     topics.innerHTML = Object.keys(TOPIC_HE).map(function (k) {
       const ids = (hp().EX && hp().EX[k]) ? hp().EX[k].types.map(function (t) { return t.id; }) : [];
       const acc = C.topicAccuracy(s.stats, ids);
       const pct = acc.pct == null ? '—' : acc.pct + '%';
-      return '<button type="button" class="topic-card" data-topic="' + k + '"><b>' + TOPIC_HE[k] + '</b><span>' + TOPIC_DESC[k] + '</span><span class="pct">דיוק ' + pct + (acc.t ? ' · ' + acc.t + ' שאלות' : '') + '</span></button>';
+      return '<button type="button" class="ln" data-topic="' + k + '"><span class="tx"><b>' + TOPIC_HE[k] + '</b><span class="st">' + TOPIC_DESC[k] + '</span></span><span class="st">דיוק ' + pct + (acc.t ? ' · ' + acc.t + ' שאלות' : '') + '</span></button>';
     }).join('');
-    topics.querySelectorAll('.topic-card').forEach(function (b) {
+    topics.querySelectorAll('[data-topic]').forEach(function (b) {
       b.onclick = function () {
         hp().setTopic(b.dataset.topic);
         G.route('practice');
       };
     });
-    // weak tip
-    let weak = null, worst = 1;
-    Object.keys(s.stats || {}).forEach(function (id) {
-      if (id.indexOf('kids-') === 0) return; /* learning-path progress, not drill accuracy */
-      const x = s.stats[id];
-      if (x && x.t >= 5) {
-        const a = x.r / x.t;
-        if (a < worst) { worst = a; weak = id; }
-      }
-    });
-    const box = $('homeWeak');
-    if (weak && worst < 0.85) {
-      let title = weak;
-      Object.values(hp().EX || {}).forEach(function (t) {
-        t.types.forEach(function (x) { if (x.id === weak) title = x.title; });
-      });
-      box.hidden = false;
-      $('homeWeakText').textContent = title + ' · ' + Math.round(100 * worst) + '% הצלחה';
-    } else box.hidden = true;
   };
 
   G.renderProgress = function () {
@@ -293,10 +272,19 @@
     if (sumAgain) sumAgain.onclick = function () { st().session = null; save(); G.route('practice'); };
     const sumHome = $('sumHome');
     if (sumHome) sumHome.onclick = function () { G.route('drills'); };
-    const od = $('openDrills');
-    if (od) od.onclick = function () { G.route('drills'); };
-    const bp = $('backToPath');
-    if (bp) bp.onclick = function () { G.route('home'); };
+    const gear = $('pracGear');
+    if (gear) gear.onclick = function () {
+      if (window.HPKids && HPKids.openSettings) HPKids.openSettings();
+    };
+    document.querySelectorAll('#screen-drills [data-section]').forEach(function (b) {
+      b.onclick = function () {
+        if (b.dataset.section === 'home') G.route('home');
+      };
+    });
+    const quizBack = $('quizBack');
+    if (quizBack) quizBack.onclick = function () { G.route('drills'); };
+    const progBack = $('progBack');
+    if (progBack) progBack.onclick = function () { G.route('home'); };
     const sumProg = $('sumProg');
     if (sumProg) sumProg.onclick = function () { G.route('progress'); };
 

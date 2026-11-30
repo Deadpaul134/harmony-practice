@@ -1,7 +1,9 @@
-/* Harmona kids: the "learning jazz" path. 8 worlds, 30 lessons on the main path,
-   in the order of the course book (Kimelman & Benkut), plus optional side lessons
-   appended after L30. A side lesson is not part of the unlock sequence: it has
-   its own unlock rule and a display slot, and it never becomes "הבא בתור".
+/* Harmona kids: the "learning jazz" path. 8 worlds. The book still holds L01–L30
+   plus side lesson L31, in that array order, so each lesson's number stays the
+   number in its id. Six lessons are off the path (L04, L05, L09–L12): they are
+   not shown, not counted, and not part of the unlock chain. The main path is
+   the other 24. A side lesson is not part of the unlock sequence: it has its
+   own unlock rule and a display slot, and it never becomes "הבא בתור".
    All explanations are our own words for a 10-year-old. Markup in strings:
    {C#} = music token (shown LTR), *word* = bold.
    Lesson = learn (short screens) -> hear (sound buttons) -> try (keyboard) -> quiz. */
@@ -100,7 +102,7 @@
   });
 
   L.push({
-    id: 'L04', world: 1, title: 'קפיצות: מרווחים',
+    id: 'L04', off: true, world: 1, title: 'קפיצות: מרווחים',
     learn: [
       { t: 'המרחק בין שני צלילים נקרא *מרווח*. כמה קפצנו?', fig: { keys: 'C4 E4', labels: 'letters' } },
       { t: 'סופרים את הצלילים מהראשון עד האחרון: דו, רה, מי. שלושה! זה נקרא *טרצה*.', fig: { keys: 'C4 D4 E4', labels: 'solfege' } },
@@ -129,7 +131,7 @@
   });
 
   L.push({
-    id: 'L05', world: 1, title: 'נעים או מתוח',
+    id: 'L05', off: true, world: 1, title: 'נעים או מתוח',
     learn: [
       { t: 'יש קפיצות שנשמעות רגועות ונעימות, כמו כרית רכה. זה נקרא *קונסוננס*.' },
       { t: 'ויש קפיצות שנשמעות מתוחות, כאילו הן רוצות לזוז. זה נקרא *דיסוננס*.' },
@@ -237,7 +239,7 @@
 
   /* ---------------- World 3: chords ---------------- */
   L.push({
-    id: 'L09', world: 3, title: 'בניין של טרצות',
+    id: 'L09', off: true, world: 3, title: 'בניין של טרצות',
     learn: [
       { t: '*אקורד* הוא כמה צלילים שמנגנים ביחד. בונים אותו כמו בניין, קומה על קומה.' },
       { t: 'כל קומה היא טרצה: לוקחים צליל, מדלגים על אחד, ולוקחים את הבא.', fig: { keys: 'C4 E4', labels: 'letters' } },
@@ -264,7 +266,7 @@
   });
 
   L.push({
-    id: 'L10', world: 3, title: 'ארבע משפחות',
+    id: 'L10', off: true, world: 3, title: 'ארבע משפחות',
     learn: [
       { t: 'לאקורד של שלוש קומות קוראים *משולש*. יש לו ארבע משפחות.' },
       { t: '*מז׳ורי*: טרצה גדולה ואז קטנה ({4+3}). נשמע שמח ובהיר.', fig: { tower: 'C' } },
@@ -293,7 +295,7 @@
   });
 
   L.push({
-    id: 'L11', world: 3, title: 'הקוד של האקורדים',
+    id: 'L11', off: true, world: 3, title: 'הקוד של האקורדים',
     learn: [
       { t: 'מוזיקאים כותבים אקורדים בקוד קצר. זה נקרא *סימול אקורדים*.' },
       { t: 'האות היא השורש. אם אין שום סימן, האקורד מז׳ורי: {C}.' },
@@ -320,7 +322,7 @@
   });
 
   L.push({
-    id: 'L12', world: 3, title: 'קומה רביעית: ספטאקורדים',
+    id: 'L12', off: true, world: 3, title: 'קומה רביעית: ספטאקורדים',
     learn: [
       { t: 'מוסיפים עוד קומה, עוד טרצה למעלה. עכשיו יש ארבעה צלילים. זה נקרא *ספטאקורד*.', fig: { tower: 'Cmaj7' } },
       { t: '{Cmaj7} נשמע רך וחלומי, כמו שקיעה.' },
@@ -904,7 +906,12 @@
     });
   })();
 
-  L.forEach(function (x, i) { x.n = i + 1; });
+  /* Number is the id, never the index, so a lesson that leaves the path
+     does not renumber the ones that stay. */
+  L.forEach(function (x) {
+    const m = /^L(\d+)$/.exec(x.id);
+    x.n = m ? parseInt(m[1], 10) : 0;
+  });
 
   const LESSONS = { WORLDS: WORLDS, LESSONS: L };
   HP.kidsLessons = LESSONS;

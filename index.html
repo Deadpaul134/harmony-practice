@@ -814,21 +814,6 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
 <div class="app-shell" dir="rtl">
 <section class="screen kids" id="screen-home" data-screen="home">
   <div id="kidsHome"></div>
-  <div id="kidsSettings" hidden>
-    <header class="top"><p class="k" style="font-size:22px">הגדרות</p><button type="button" class="ib" id="setClose" aria-label="סגירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></header>
-    <h1>הרמונה</h1>
-    <div class="set-row"><span>צלילי משוב</span><button type="button" class="chip" id="setMute" aria-pressed="false">הצלילים דולקים</button></div>
-    <button type="button" class="ghost" id="openDrills">תרגילים למתקדמים</button>
-    <button type="button" class="ghost" id="openProgress">התקדמות</button>
-    <button type="button" class="ghost" data-share-app>שיתוף קישור</button>
-    <div class="home-install" id="installCard">
-      <button type="button" class="big" id="installBtn" hidden aria-label="התקן את האפליקציה">התקן את האפליקציה</button>
-      <p class="ios-hint" id="iosInstallHint" hidden>ב־iPhone/iPad: לחצו על שיתוף באפליקציית Safari ואז על הוסף למסך הבית.</p>
-      <p class="hint" id="installDone" hidden>האפליקציה כבר מותקנת.</p>
-    </div>
-    <p style="margin-top:24px"><a href="privacy.html">מדיניות פרטיות</a></p>
-    <p class="home-credits hint">קרדיטים: צלילי פסנתר <span dir="ltr">Salamander Grand Piano V3</span> מאת <span dir="ltr">Alexander Holm</span>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener" dir="ltr">CC BY 3.0</a>.</p>
-  </div>
 </section>
 
 <section class="screen k-lesson" id="screen-lesson" data-screen="lesson" hidden>
@@ -836,27 +821,18 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   <div class="k-stage" id="kStage"></div>
 </section>
 
-<section class="screen wrap" id="screen-drills" data-screen="drills" hidden>
-  <div class="hud" id="homeHud"></div>
-  <header class="hello">
-    <div class="hello-copy">
+<section class="screen" id="screen-drills" data-screen="drills" hidden>
+  <header class="top"><span class="k" style="font-size:var(--t3)">הרמונה</span><button type="button" class="ib" id="pracGear" aria-label="הגדרות"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.4a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8Z"/><path d="m19.5 13.2.1-2.4-2.1-.6a6.8 6.8 0 0 0-.5-1.2l1.2-1.9-1.7-1.7-1.9 1.2a6.8 6.8 0 0 0-1.2-.5l-.6-2.1h-2.4l-.6 2.1a6.8 6.8 0 0 0-1.2.5L6.7 3.8 5 5.5l1.2 1.9a6.8 6.8 0 0 0-.5 1.2l-2.1.6v2.4l2.1.6c.1.4.3.8.5 1.2L5 16.3l1.7 1.7 1.9-1.2c.4.2.8.4 1.2.5l.6 2.1h2.4l.6-2.1c.4-.1.8-.3 1.2-.5l1.9 1.2 1.7-1.7-1.2-1.9c.2-.4.4-.8.5-1.2z"/></svg></button></header>
+  <nav class="sec" aria-label="סקשנים"><button type="button" data-section="home">לימוד והסברה</button><button type="button" class="on" data-section="drills" aria-current="page">תרגול</button></nav>
+  <main class="lb">
+    <div class="task">
       <h1 id="homeTitle">תרגילים למתקדמים</h1>
-      <p class="lead" id="homeLead">כמה דקות של הרמוניה — מרווחים, מודוסים ודרגות.</p>
+      <p class="body" id="homeLead">כמה דקות של הרמוניה — מרווחים, מודוסים ודרגות.</p>
+      <p class="lbl" id="homeGoalMeta"></p>
+      <div class="ia-list" id="homeTopics"></div>
     </div>
-    <button type="button" class="share-btn" data-share-app aria-label="שתף קישור להרמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg><span>שתף</span></button>
-  </header>
-  <div class="card">
-    <div class="qhead"><span>מטרה יומית</span><b id="homeGoalLabel">0/25</b></div>
-    <div class="goal-bar" id="homeGoalBar"><i id="homeGoalFill"></i></div>
-    <p class="hint" id="homeGoalMeta" style="text-align:start;margin-top:8px"></p>
-    <button type="button" class="btn xl" id="startPractice">התחל תרגול</button>
-  </div>
-  <div class="topic-grid" id="homeTopics"></div>
-  <div class="card" id="homeWeak" hidden>
-    <div class="qhead"><span>כדאי לחזק</span></div>
-    <p id="homeWeakText" class="hint" style="text-align:start"></p>
-  </div>
-  <button type="button" class="btn ghost" id="backToPath">חזרה למסלול הלימוד</button>
+    <div class="foot"><button type="button" class="big" id="startPractice">התחל תרגול<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M19 11H3M9 5l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+  </main>
 </section>
 
 <section class="screen wrap" id="screen-practice" data-screen="practice" hidden>
@@ -879,6 +855,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       <p class="sub">מרווחים, מודוסים ודרגות כרומטיות · נבדק לפי שיטת הספר: כל שם שנשמע נכון מתקבל</p>
     </div>
     <div class="header-actions">
+      <button type="button" class="ib" id="quizBack" aria-label="חזרה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       <button type="button" class="share-btn" data-share-app aria-label="שתף קישור להרמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg><span>שתף</span></button>
       <div class="acct" id="acct" data-acct hidden></div>
     </div>
@@ -930,7 +907,10 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
 
 <section class="screen wrap" id="screen-progress" data-screen="progress" hidden>
   <div class="scr-h" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-    <h1 style="margin:0;font-size:28px">התקדמות</h1>
+    <div style="display:flex;align-items:center;gap:8px">
+      <button type="button" class="ib" id="progBack" aria-label="חזרה למסלול"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <h1 style="margin:0;font-size:28px">התקדמות</h1>
+    </div>
     <div class="header-actions">
       <button type="button" class="share-btn" data-share-app aria-label="שתף קישור להרמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg><span>שתף</span></button>
       <span class="prog-meta" id="progMeta"></span>
@@ -964,22 +944,20 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   </div>
 </section>
 
-<aside class="side" aria-label="ניווט ראשי">
-  <nav class="nav">
-    <button type="button" class="nav-i" data-route="home" id="nav-home">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-      <span>לומדים</span>
-    </button>
-    <button type="button" class="nav-i" data-route="drills" id="nav-practice">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
-      <span>תרגילים</span>
-    </button>
-    <button type="button" class="nav-i" data-route="progress" id="nav-progress">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-      <span>התקדמות</span>
-    </button>
-  </nav>
-</aside>
+<div id="kidsSettings" hidden>
+  <header class="top"><p class="k" style="font-size:22px">הגדרות</p><button type="button" class="ib" id="setClose" aria-label="סגירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></header>
+  <h1>הרמונה</h1>
+  <div class="set-row"><span>צלילי משוב</span><button type="button" class="chip" id="setMute" aria-pressed="false">הצלילים דולקים</button></div>
+  <button type="button" class="ghost" id="openProgress">התקדמות</button>
+  <button type="button" class="ghost" data-share-app>שיתוף קישור</button>
+  <div class="home-install" id="installCard">
+    <button type="button" class="big" id="installBtn" hidden aria-label="התקן את האפליקציה">התקן את האפליקציה</button>
+    <p class="ios-hint" id="iosInstallHint" hidden>ב־iPhone/iPad: לחצו על שיתוף באפליקציית Safari ואז על הוסף למסך הבית.</p>
+    <p class="hint" id="installDone" hidden>האפליקציה כבר מותקנת.</p>
+  </div>
+  <p style="margin-top:24px"><a href="privacy.html">מדיניות פרטיות</a></p>
+  <p class="home-credits hint">קרדיטים: צלילי פסנתר <span dir="ltr">Salamander Grand Piano V3</span> מאת <span dir="ltr">Alexander Holm</span>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener" dir="ltr">CC BY 3.0</a>.</p>
+</div>
 </div>
 
 

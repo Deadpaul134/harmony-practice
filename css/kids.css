@@ -31,13 +31,11 @@
   --f: "Noto Sans Hebrew", sans-serif;
 }
 
-body.c-path, body.in-lesson { padding: 0; }
+body.c-path, body.in-lesson, body.c-prac { padding: 0; }
 body.c-path { background: var(--ox); color: var(--bone); }
-body.in-lesson { background: var(--bone); color: var(--ink); }
-body.c-path .app-shell,
-body.in-lesson .app-shell { padding-bottom: 0; }
-body.c-path .side,
-body.in-lesson .side { display: none; }
+body.in-lesson, body.c-prac { background: var(--bone); color: var(--ink); }
+.app-shell { padding-bottom: 0; }
+.side { display: none; }
 body.c-path #screen-home {
   max-width: none;
   width: 100%;
@@ -93,6 +91,17 @@ body.c-path #screen-home {
 .locked .n { width: 32px; flex: none; }
 .locked b { font-weight: 700; color: var(--dust); }
 .locked .lbl { margin-top: var(--s1); }
+
+/* two words under הרמונה. No track, no extra radius. */
+.sec { display: flex; gap: var(--s5); align-items: center; min-height: 44px; margin-top: var(--s2); padding-inline: var(--s4); }
+.sec button {
+  font-family: inherit; font-size: var(--t3); font-weight: 500; line-height: 1.2;
+  color: var(--dust); min-height: 44px; display: inline-flex; align-items: center;
+  background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap;
+}
+.sec button.on { font-weight: 900; color: var(--bone); }
+#kidsHome .sec button { color: var(--dust); font-weight: 500; font-size: var(--t3); }
+#kidsHome .sec button.on { font-weight: 900; color: var(--bone); }
 
 /* map */
 #kidsHome.map { display: flex; flex-direction: column; min-height: 100vh; }
@@ -267,6 +276,22 @@ bdi.mt { direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-weight
 #kidsSettings .ghost, #kidsSettings .big { width: 100%; margin-top: var(--s2); }
 #kidsSettings .hint, #kidsSettings .home-credits { color: var(--muted); font-size: var(--t1); }
 #kidsSettings a { color: var(--ink); font-weight: 700; }
+
+/* תרגול section. Bone page, same type as the path. */
+body.c-prac .sec button { color: var(--muted); }
+body.c-prac .sec button.on { font-weight: 900; color: var(--ink); }
+#screen-drills {
+  max-width: none; width: 100%; margin: 0; padding: 0; gap: 0;
+  min-height: 100vh; display: flex; flex-direction: column;
+  background: var(--bone); color: var(--ink);
+  font-family: var(--f); font-weight: 500;
+}
+#screen-drills[hidden] { display: none !important; }
+#screen-drills .top .k { font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+#screen-drills .lb { min-height: calc(100vh - 64px - 52px); }
+#screen-drills .lbl { color: var(--muted); margin-top: var(--s4); font-size: var(--t2); font-weight: 500; }
+.ia-list { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s4); }
+#screen-drills .ln { font: inherit; cursor: pointer; }
 
 /* progress block on the progress screen */
 .k-prow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); min-height: 48px; color: var(--ink); }
