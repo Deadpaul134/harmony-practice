@@ -1,6 +1,6 @@
 /* Harmona kids: the "learning jazz" path. 8 worlds. The book still holds L01–L30
-   plus side lesson L31, in that array order, so each lesson's number stays the
-   number in its id. Lessons with off:true are not shown, not counted, and not
+   plus side lesson L31, in that array order. Field `n` stays the number in the id.
+   Lessons with off:true are not shown, not counted, and not
    part of the unlock chain. The main path is L08, L13, L14, L15, L16, L19–L21.
    A side lesson is not part of the unlock sequence: it has its
    own unlock rule and a display slot, and it never becomes "הבא בתור".
@@ -906,8 +906,8 @@
     });
   })();
 
-  /* Number is the id, never the index, so a lesson that leaves the path
-     does not renumber the ones that stay. */
+  /* Field n is the id, so storage and the book number stay put.
+     Screens ask kidsCore for the path number instead. */
   L.forEach(function (x) {
     const m = /^L(\d+)$/.exec(x.id);
     x.n = m ? parseInt(m[1], 10) : 0;
