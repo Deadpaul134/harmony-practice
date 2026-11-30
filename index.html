@@ -213,16 +213,19 @@ bdi.tok .acc-sharp {
   text-wrap: pretty;
 }
 
-/* Topic tabs → Mentora segmented control */
+/* Topic tabs: one row. Narrow screens scroll; the active tab is brought into view. */
 .tabs {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
+  flex-wrap: nowrap;
   gap: 2px;
   padding: 4px;
   background: var(--bg2);
   border: 1px solid var(--line);
   border-radius: 6px;
   width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .tab {
   font: inherit;
@@ -235,7 +238,8 @@ bdi.tok .acc-sharp {
   min-height: 48px;
   cursor: pointer;
   border-radius: 6px;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
   text-align: center;
 }
 .tab[aria-selected="true"] {
@@ -391,15 +395,19 @@ bdi.tok .acc-sharp {
 .choice:disabled { cursor: default; }
 .choice.sel { border-color: var(--accent); background: var(--accent-soft); }
 .choice.miss { box-shadow: inset 0 0 0 3px var(--ok); }
+.choices.wide { grid-template-columns: 1fr; }
+.choices.wide .choice b { white-space: nowrap; direction: rtl; }
+.choices.wide .choice b .tok,
+.choices.wide .choice b [dir="ltr"] { direction: ltr; }
 
-/* Piano → Mentora .pk feel, keep .kb/.w/.b/.key class hooks used by JS.
-   Two octaves (C–B, 14 white keys). On narrow screens the keyboard scrolls. */
+/* Piano keeps .kb/.w/.b/.key. Two octaves plus the top C (15 white keys).
+   Narrow screens scroll a window of keys at least 40px wide. */
 .kb-scroll {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
-  direction: ltr; /* piano reads low→high left-to-right even on the RTL page */
+  direction: ltr; /* piano reads low to high, left to right, even on the RTL page */
 }
 .kb {
   position: relative;
@@ -407,8 +415,8 @@ bdi.tok .acc-sharp {
   direction: ltr;
   user-select: none;
   width: 100%;
-  min-width: 520px;
-  max-width: 960px;
+  min-width: 600px;
+  max-width: none;
   margin: 0;
   background: var(--bg2);
   border: 1px solid var(--line);
@@ -420,7 +428,7 @@ bdi.tok .acc-sharp {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: calc(100% / 14);
+  width: calc(100% / 15);
   background: var(--key-w);
   border: 0;
   border-radius: 0;
@@ -439,7 +447,7 @@ bdi.tok .acc-sharp {
   position: absolute;
   top: 0;
   height: 60%;
-  width: calc(100% / 14 * .6);
+  width: calc(100% / 15 * .6);
   background: var(--key-b);
   border-radius: 0 0 4px 4px;
   cursor: pointer;
@@ -517,6 +525,10 @@ bdi.tok .acc-sharp {
 .fb.ok h3 { color: var(--good-t); }
 .fb.bad h3 { color: var(--bad-t); }
 .fb p { margin: 0; color: var(--text); }
+.shown { display: block; direction: ltr; unicode-bidi: isolate; text-align: right; }
+.said { display: block; }
+.sounds { display: block; direction: rtl; text-align: right; color: var(--muted); }
+.formula .lbl { font-size: 16px; font-weight: 700; }
 .fb p + p { margin-top: 4px; }
 
 .stats {
@@ -857,7 +869,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         </div>
       </div>
       <h1>תרגול הרמוניה א'</h1>
-      <p class="sub">מרווחים, מודוסים ודרגות כרומטיות · נבדק לפי שיטת הספר: כל שם שנשמע נכון מתקבל</p>
+      <p class="sub">מרווחים, מודוסים, דרגות ותפקידים · נבדק לפי שיטת הספר: כל שם שנשמע נכון מתקבל</p>
     </div>
     <div class="header-actions">
       <button type="button" class="ib" id="quizBack" aria-label="חזרה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
@@ -1005,7 +1017,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   const simple = p => SIMPLE[mod(p, 12)];
   // spell the note on letter l that sounds as pitch class p
   const onLetter = (l, p) => { l = mod(l, 7); let d = mod(p - NAT[l], 12); if (d > 6) d -= 12; return { l, a: d }; };
-  const sounds = (n) => { const s = simple(pc(n)); return (s.l === n.l && s.a === n.a) ? '' : ` <span style="color:var(--muted)">(נשמע כמו ${N(s)})</span>`; };
+  const sounds = (n) => { const s = simple(pc(n)); return (s.l === n.l && s.a === n.a) ? '' : `<span class="sounds">נשמע כמו ${N(s)}</span>`; };
 
   const IV = [
     { s: 0,  sym: 'P.U', he: 'פרימה זכה',    num: 1 },
@@ -1114,26 +1126,35 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     if (!hp || !hp.kidsMusic) throw new Error('kidsMusic missing');
     return hp.kidsMusic;
   };
-  const prettySym = (sym) => String(sym)
-    .replace(/([A-G])bb/g, '$1♭♭')
-    .replace(/([A-G])b/g, '$1♭')
-    .replace(/([A-G])#/g, '$1♯')
-    .replace(/b/g, '♭')
-    .replace(/#/g, '♯');
-  const LTR = (text) => `<bdi class="tok" dir="ltr">${text}</bdi>`;
-  const SYM = (sym) => LTR(prettySym(sym));
-  const ROM = (roman) => LTR(prettySym(roman));
+  function symView(sym) {
+    const raw = String(sym);
+    let html = '';
+    for (let i = 0; i < raw.length; i++) {
+      const c = raw[i];
+      if (c === '#') html += ACC_SHARP;
+      else if (c === 'b') html += ACC_FLAT;
+      else html += c;
+    }
+    return tok(html, raw);
+  }
+  const SYM = (sym) => symView(sym);
+  const ROM = (roman) => symView(roman);
+  const noteTok = (n) => tok(nmHTML(n), nm(n));
   const toneHTML = (name) => {
     const n = parse(music().bare(name));
-    return N(n) + sounds(n);
+    const s = simple(pc(n));
+    const heard = (s.l === n.l && s.a === n.a) ? '' : `<span class="sounds">נשמע כמו ${noteTok(s)}</span>`;
+    return noteTok(n) + heard;
   };
-  const chainHTML = (syms) => `<span dir="ltr">${syms.map(prettySym).join(' → ')}</span>`;
+  /* U+2013 is in the Noto Sans Hebrew latin cut. U+2192 is not, so chains use an en dash. */
+  const GO = ' – ';
+  const chainHTML = (syms) => `<span dir="ltr">${syms.map(symView).join(GO)}</span>`;
   // Chord symbols sit on their own LTR line. Hebrew stays in a separate block,
   // so a wrapped RTL line cannot reorder the symbol into the wrong clause.
-  const F = (text) => `<div class="formula">${text}</div>`;
+  const F = (html) => `<div class="formula" dir="ltr">${html}</div>`;
   const T = (html) => `<span class="task">${html}</span>`;
-  const shown = (html) => `<span style="display:block" dir="ltr">${html}</span>`;
-  const said = (html) => `<span style="display:block">${html}</span>`;
+  const shown = (html) => `<span class="shown" dir="ltr">${html}</span>`;
+  const said = (html) => `<span class="said">${html}</span>`;
   const shuffle = (a) => {
     const b = a.slice();
     for (let i = b.length - 1; i > 0; i--) {
@@ -1142,38 +1163,61 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     }
     return b;
   };
+  const FN_MAIN = { T: 'טוניקה', SD: 'סאב־דומיננטה', D: 'דומיננטה' };
+  const FN_SUB = { T: 'בית', SD: 'טיול', D: 'דרך הביתה' };
   const FN_HE = {
     T: 'טוניקה (בית)',
     SD: 'סאב־דומיננטה (טיול)',
     D: 'דומיננטה (דרך הביתה)',
   };
   const FN_ORDER = ['T', 'SD', 'D'];
+  const fnChoice = (f) => ({ label: FN_MAIN[f], sub: FN_SUB[f], value: f });
   const SLOT_ROMAN = ['II-7', 'V7', 'Imaj7'];
-  const SLOT_HE = ['טיול', 'דרך הביתה', 'בית'];
+  const SLOT_ASK = [
+    'בנו את אקורד הטיול.',
+    'בנו את אקורד הדרך הביתה.',
+    'בנו את אקורד הבית.',
+  ];
+  const HOME_ASK = [
+    'זה הבית. בנו את אקורד הטיול שמוביל אליו.',
+    'זה הבית. בנו את אקורד הדרך הביתה שמוביל אליו.',
+  ];
+  const CLASH_CHOICES = [
+    { label: 'מתנגש (צליל מנע)', value: 'avoid' },
+    { label: 'מתאים (טנשן זמין)', value: 'sweet' },
+  ];
   const pcsOf = (sym) => [...new Set(music().chordNotes(sym).map((n) => music().pcOf(n)))].sort((a, b) => a - b);
   const modeChoices = (he) => {
     const others = shuffle(music().MODE_HE.filter((h) => h !== he)).slice(0, 2);
     return shuffle([he].concat(others).map((h) => ({ label: h, value: h })));
   };
   const symChoices = (syms) => shuffle(syms.map((s) => ({ label: SYM(s), value: s })));
+  const spelled = (sym) => music().chordNotes(sym).map((n) => symView(music().bare(n))).join(' ');
+  function halfPair(note, sym) {
+    const bare = music().bare(note);
+    const pcN = music().pcOf(bare);
+    const tone = music().chordNotes(sym).map((n) => music().bare(n)).find((t) => (pcN - music().pcOf(t) + 12) % 12 === 1);
+    return tone ? { note: bare, tone: tone } : null;
+  }
+  const holdHead = (key, note) => F('<bdi class="lbl" dir="rtl">סולם:</bdi> ' + symView(key) + ' · <bdi class="lbl" dir="rtl">צליל:</bdi> ' + symView(note));
 
   function qDgBuild(key, degree) {
     const d = music().diatonicSevenths(key)[degree - 1];
     const pcs = pcsOf(d.sym);
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.roman))}${T('בסולם מז׳ור. בנו את ארבעת צלילי האקורד.')}`,
+      prompt: `${F(symView(key) + ' · ' + symView(d.roman))}${T('בנו את ארבעת הצלילים של האקורד בסולם.')}`,
       kind: 'keys', need: pcs.length, correct: pcs,
       fact: { id: 'dg-build', key, degree, roman: d.roman, sym: d.sym },
-      explain: () => shown(music().chordNotes(d.sym).map(toneHTML).join('  ')) + said('צלילי האקורד.'),
+      explain: () => shown(music().chordNotes(d.sym).map(toneHTML).join('  ')) + said('אלה הצלילים של ' + symView(d.sym) + '.'),
     };
   }
   function qDgModeName(key, degree) {
     const row = music().modeRows(key)[degree - 1];
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(row.sym))}${T('מה המודוס של האקורד בסולם המז׳ור?')}`,
+      prompt: `${F(symView(key) + ' · ' + symView(row.sym))}${T('איזה מודוס מתאים לאקורד בסולם הזה?')}`,
       kind: 'choice', choices: modeChoices(row.he), correct: row.he,
       fact: { id: 'dg-mode', ask: 'name', key, degree, sym: row.sym, he: row.he },
-      explain: () => said('המודוס הוא ' + row.he + '.'),
+      explain: () => said(symView(row.sym) + ' הוא דרגה ' + symView(row.roman) + ' ב־' + symView(key) + ', לכן ' + row.he + '.'),
     };
   }
   function qDgModePlay(key, degree) {
@@ -1181,7 +1225,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     const notes = music().modeScale(key, degree).slice(0, 7);
     const pcs = [...new Set(notes.map((n) => music().pcOf(n)))].sort((a, b) => a - b);
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(row.sym))}${T('נגנו את שבעת צלילי המודוס.')}`,
+      prompt: `${F(symView(key) + ' · ' + symView(row.sym))}${T('נגנו את שבעת צלילי המודוס.')}`,
       kind: 'keys', need: pcs.length, correct: pcs,
       fact: { id: 'dg-mode', ask: 'play', key, degree, sym: row.sym, he: row.he },
       explain: () => said(row.he + '.') + shown(notes.map(toneHTML).join('  ')),
@@ -1190,10 +1234,10 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   function qDgModeBare(key, degree) {
     const row = music().modeRows(key)[degree - 1];
     return {
-      prompt: `${F(prettySym(row.sym))}${T('מה המודוס במז׳ור?')}${T('בלי שם הסולם. יש מודוס אחד לאקורד כזה.')}`,
+      prompt: `${F(symView(row.sym))}${T('איזה מודוס מתאים לאקורד?')}${T('אין צורך בסולם: לאקורד כזה יש רק מודוס אחד במז׳ור.')}`,
       kind: 'choice', choices: modeChoices(row.he), correct: row.he,
       fact: { id: 'dg-mode', ask: 'bare', key, degree, sym: row.sym, he: row.he },
-      explain: () => said('המודוס הוא ' + row.he + '.') + shown(prettySym(row.roman) + '  ·  ' + prettySym(key)),
+      explain: () => said(symView(row.sym) + ' הוא דרגה ' + symView(row.roman) + ' ב־' + symView(key) + ', לכן ' + row.he + '.'),
     };
   }
   function qFn251Gap(key) {
@@ -1201,31 +1245,31 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     const dia = music().diatonicSevenths(key).map((d) => d.sym);
     const wrong = shuffle(dia.filter((s) => s !== prog[1])).slice(0, 2);
     const head = Math.random() < 0.5 ? 'מה חסר?' : 'מה האקורד האמצעי?';
-    const prompt = `${T(head)}${F(prettySym(prog[0]) + '  →  ?  →  ' + prettySym(prog[2]))}`;
+    const prompt = `${F(symView(prog[0]) + GO + '?' + GO + symView(prog[2]))}${T(head)}`;
     return {
       prompt, kind: 'choice',
       choices: symChoices([prog[1]].concat(wrong)),
       correct: prog[1],
       fact: { id: 'fn-251', ask: 'gap', key, sym: prog[1], prog },
-      explain: () => shown(prog.map(prettySym).join('  →  ')) + said('טיול, דרך הביתה, בית. האמצעי הוא דרך הביתה.'),
+      explain: () => shown(prog.map(symView).join(GO)) + said(symView('II-7') + ' טיול, ' + symView('V7') + ' דרך הביתה, ' + symView('Imaj7') + ' בית. החסר הוא ' + symView(prog[1]) + '.'),
     };
   }
   function qFn251Build(key, slot) {
     const prog = music().iiVI(key);
     const pcs = pcsOf(prog[slot]);
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(SLOT_ROMAN[slot]))}${T('בנו את האקורד. ' + SLOT_HE[slot] + '.')}`,
+      prompt: `${F(symView(key) + ' · ' + symView(SLOT_ROMAN[slot]))}${T(SLOT_ASK[slot])}`,
       kind: 'keys', need: pcs.length, correct: pcs,
       fact: { id: 'fn-251', ask: 'build', key, slot, sym: prog[slot], prog },
-      explain: () => shown(music().chordNotes(prog[slot]).map(toneHTML).join('  ')) + said('צלילי האקורד.'),
+      explain: () => shown(music().chordNotes(prog[slot]).map(toneHTML).join('  ')) + said('אלה הצלילים של ' + symView(prog[slot]) + '.'),
     };
   }
   function qFn251Chain(key, pool, fromV) {
     const prog = music().iiVI(key);
     const others = shuffle(pool.filter((k) => music().iiVI(k).join(' ') !== prog.join(' '))).slice(0, 2);
     const prompt = fromV
-      ? `${F(prettySym(prog[1]))}${T('זה הדומיננטה. מה המהלך כולו?')}`
-      : `${F(prettySym(key))}${T('מה המהלך בסולם הזה? טיול, דרך הביתה, בית.')}`;
+      ? `${F(symView(prog[1]))}${T('זו הדומיננטה. מה המהלך המלא?')}`
+      : `${F(symView(key))}${T('מהו ה־II-V-I בסולם הזה?')}`;
     return {
       prompt, kind: 'choice',
       choices: shuffle([key].concat(others).map((k) => {
@@ -1234,62 +1278,62 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       })),
       correct: prog.join(' '),
       fact: { id: 'fn-251', ask: fromV ? 'chain-v' : 'chain', key, prog },
-      explain: () => shown(prog.map(prettySym).join('  →  ')) + said('טיול, דרך הביתה, בית.'),
+      explain: () => shown(prog.map(symView).join(GO)) + said(symView(prog[0]) + ' טיול, ' + symView(prog[1]) + ' דרך הביתה, ' + symView(prog[2]) + ' בית.'),
     };
   }
   function qFn251Tonic(key) {
     const prog = music().iiVI(key);
     return {
-      prompt: `${F(prettySym(prog[1]))}${T('האקורד הוא הדומיננטה. לחצו על הטוניקה.')}`,
+      prompt: `${F(symView(prog[1]))}${T('זו הדומיננטה. לחצו על הטוניקה שאליה היא מובילה.')}`,
       kind: 'key', correct: music().pcOf(key),
       fact: { id: 'fn-251', ask: 'tonic', key, sym: prog[1], prog },
-      explain: () => shown(prog.map(prettySym).join('  →  ')) + said('המהלך חוזר הביתה.'),
+      explain: () => shown(prog.map(symView).join(GO)) + said(symView(prog[1]) + ' מוביל הביתה אל ' + symView(key) + '.'),
     };
   }
   function qFn251FromHome(key, slot) {
     const prog = music().iiVI(key);
     const pcs = pcsOf(prog[slot]);
     return {
-      prompt: `${F(prettySym(prog[2]) + '  ·  ' + prettySym(SLOT_ROMAN[slot]))}${T('הבית נתון. בנו את האקורד: ' + SLOT_HE[slot] + '.')}`,
+      prompt: `${F(symView(prog[2]) + ' · ' + symView(SLOT_ROMAN[slot]))}${T(HOME_ASK[slot])}`,
       kind: 'keys', need: pcs.length, correct: pcs,
       fact: { id: 'fn-251', ask: 'from-home', key, slot, sym: prog[slot], prog },
-      explain: () => shown(prog.map(prettySym).join('  →  ')) + said('טיול, דרך הביתה, בית.'),
+      explain: () => shown(prog.map(symView).join(GO)) + said(symView(prog[0]) + ' טיול, ' + symView(prog[1]) + ' דרך הביתה, ' + symView(prog[2]) + ' בית.'),
     };
   }
   function qFnRoleRoman(degree) {
     const d = music().diatonicSevenths('C')[degree - 1];
     const fn = music().functionOf(d.roman);
     return {
-      prompt: `${F(prettySym(d.roman))}${T('מה התפקיד בסולם מז׳ורי?')}`,
+      prompt: `${F(symView(d.roman))}${T('מה התפקיד של הדרגה הזו במז׳ור?')}`,
       kind: 'choice',
-      choices: FN_ORDER.map((f) => ({ label: FN_HE[f], value: f })),
+      choices: FN_ORDER.map(fnChoice),
       correct: fn,
       fact: { id: 'fn-role', ask: 'roman', degree, roman: d.roman },
-      explain: () => said(FN_HE[fn] + '.'),
+      explain: () => said(symView(d.roman) + ' היא ' + FN_HE[fn] + '.'),
     };
   }
   function qFnRoleChord(key, degree) {
     const d = music().diatonicSevenths(key)[degree - 1];
     const fn = music().functionOf(d.roman);
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.sym))}${T('מה התפקיד של האקורד בסולם?')}`,
+      prompt: `${F(symView(key) + ' · ' + symView(d.sym))}${T('מה התפקיד של האקורד בסולם?')}`,
       kind: 'choice',
-      choices: FN_ORDER.map((f) => ({ label: FN_HE[f], value: f })),
+      choices: FN_ORDER.map(fnChoice),
       correct: fn,
       fact: { id: 'fn-role', ask: 'chord', key, degree, sym: d.sym, roman: d.roman },
-      explain: () => shown(prettySym(d.roman)) + said(FN_HE[fn] + '.'),
+      explain: () => said(symView(d.sym) + ' הוא דרגה ' + symView(d.roman) + ', ' + FN_HE[fn] + '.'),
     };
   }
   function qFnRoleMark(fn) {
     const dia = music().diatonicSevenths('C');
     const hit = dia.filter((d) => music().functionOf(d.roman) === fn);
     return {
-      prompt: `${T('סמנו את כל הדרגות של ' + FN_HE[fn] + '.')}`,
+      prompt: `${T('סמנו את כל הדרגות שמשמשות ' + FN_HE[fn] + '.')}`,
       kind: 'multi',
       choices: dia.map((d) => ({ label: ROM(d.roman), value: d.roman })),
       correct: hit.map((d) => d.roman),
       fact: { id: 'fn-role', ask: 'mark', fn },
-      explain: () => said(FN_HE[fn] + '.') + shown(hit.map((d) => prettySym(d.roman)).join('  ')),
+      explain: () => said('אלה הדרגות שמשמשות ' + FN_HE[fn] + '.') + shown(hit.map((d) => symView(d.roman)).join('  ')),
     };
   }
   function qFnRoleCan(sym, keys) {
@@ -1301,27 +1345,31 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     });
     const fns = [...new Set(roles.map((r) => r.fn))];
     return {
-      prompt: `${F(prettySym(sym))}${T('באיזה תפקיד יכול לשמש האקורד במז׳ור?')}${T('סמנו את כל התפקידים האפשריים.')}`,
+      prompt: `${F(symView(sym))}${T('אילו תפקידים האקורד יכול למלא במז׳ור? סמנו את כולם.')}`,
       kind: 'multi',
-      choices: FN_ORDER.map((f) => ({ label: FN_HE[f], value: f })),
+      choices: FN_ORDER.map(fnChoice),
       correct: fns,
       fact: { id: 'fn-role', ask: 'can', sym, roles },
-      explain: () => roles.map((r) => shown(prettySym(r.roman) + '  ·  ' + prettySym(r.key)) + said(FN_HE[r.fn] + '.')).join(''),
+      explain: () => roles.map((r) => said(symView(sym) + ' בסולם ' + symView(r.key) + ' הוא דרגה ' + symView(r.roman) + ', ' + FN_HE[r.fn] + '.')).join(''),
     };
   }
   function qAvPress(key, degree) {
     const d = music().diatonicSevenths(key)[degree - 1];
     const notes = music().avoidNotes(d.sym, key);
     const pcs = [...new Set(notes.map((n) => music().pcOf(n)))].sort((a, b) => a - b);
-    const prompt = `${F(prettySym(key) + '  ·  ' + prettySym(d.sym))}${T(pcs.length === 1 ? 'מהו צליל המנע?' : 'לחצו על צליל מנע.')}`;
+    const prompt = `${F(symView(key) + ' · ' + symView(d.sym))}${T(pcs.length === 1 ? 'מהו צליל המנע?' : 'לחצו על אחד מצלילי המנע.')}`;
     return {
       prompt, kind: 'key', correct: pcs,
       fact: { id: 'av-find', ask: 'press', key, degree, sym: d.sym, notes },
       explain: () => {
-        const allHalf = notes.every((n) => music().halfStepAboveChordTone(n, d.sym));
-        const why = allHalf
-          ? (notes.length > 1 ? 'כל אחד יושב חצי טון מעל צליל של האקורד.' : 'הוא יושב חצי טון מעל צליל של האקורד.')
-          : 'לפי טבלת המז׳ור הצליל הזה אינו טנשן זמין.';
+        const pairs = notes.map((n) => halfPair(n, d.sym));
+        let why;
+        if (pairs.length && pairs.every(Boolean)) {
+          if (pairs.length === 1) {
+            const p = pairs[0];
+            why = symView(p.note) + ' יושב חצי טון מעל ' + symView(p.tone) + ', צליל של ' + symView(d.sym) + '.';
+          } else why = 'כל אחד מהם יושב חצי טון מעל צליל של האקורד.';
+        } else why = 'לפי טבלת המז׳ור, הצליל הזה לא זמין כטנשן על האקורד.';
         return shown(notes.map(toneHTML).join('  ')) + said(why);
       },
     };
@@ -1329,18 +1377,19 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   function qAvClash(key, degree, note, clash) {
     const d = music().diatonicSevenths(key)[degree - 1];
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.sym) + '  +  ' + prettySym(music().bare(note)))}${T('הצליל הנוסף — מתנגש או מתוק?')}`,
+      prompt: `${F(symView(key) + ' · ' + symView(d.sym) + ' + ' + symView(music().bare(note)))}${T('הצליל שנוסף: מתנגש או מתאים?')}`,
       kind: 'choice',
-      choices: [
-        { label: 'מתנגש: צליל מנע', value: 'avoid' },
-        { label: 'מתוק: תבלין טוב', value: 'sweet' },
-      ],
+      choices: CLASH_CHOICES,
       correct: clash ? 'avoid' : 'sweet',
       fact: { id: 'av-find', ask: 'clash', key, degree, sym: d.sym, note, clash },
       explain: () => {
-        if (clash) return said('צליל מנע.');
+        if (clash) {
+          const p = halfPair(note, d.sym);
+          if (p) return said(symView(p.note) + ' הוא צליל מנע: הוא יושב חצי טון מעל ' + symView(p.tone) + ', צליל של ' + symView(d.sym) + '.');
+          return said('זה צליל מנע: הוא חצי טון מעל צליל של האקורד.');
+        }
         const hit = music().tensions(d.sym, key).find((t) => t.note === note);
-        return shown(prettySym(hit.num)) + said('טנשן זמין.');
+        return said('זה ה־' + symView(hit.num) + ', טנשן זמין על ' + symView(d.sym) + '.');
       },
     };
   }
@@ -1348,15 +1397,12 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     const d = music().diatonicSevenths(key)[degree - 1];
     const note = music().above(music().bare(d.tones[0]), 3, 5);
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.sym) + '  ·  11')}${T('ה־11 הטבעית — מתנגש או מתוק?')}`,
+      prompt: `${F(symView(key) + ' · ' + symView(d.sym) + ' · 11')}${T('ה־11 הטבעית: מתנגשת או מתאימה?')}`,
       kind: 'choice',
-      choices: [
-        { label: 'מתנגש: צליל מנע', value: 'avoid' },
-        { label: 'מתוק: תבלין טוב', value: 'sweet' },
-      ],
+      choices: CLASH_CHOICES,
       correct: 'avoid',
       fact: { id: 'av-find', ask: 'eleven', key, degree, sym: d.sym, note, clash: true },
-      explain: () => shown(prettySym(note)) + said('ה־11 הטבעית היא צליל מנע.'),
+      explain: () => shown(symView(note)) + said('ה־11 הטבעית היא צליל מנע.'),
     };
   }
   function qTnKey(key, degree, num, rootOnly) {
@@ -1364,13 +1410,14 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     const hit = music().tensions(d.sym, key).find((t) => t.num === num);
     if (!hit) throw new Error('tension ' + num + ' missing on ' + d.sym + ' in ' + key);
     const root = music().bare(d.tones[0]);
+    const ask = 'איזה צליל הוא ה־' + symView(num) + (rootOnly ? ' של ' + symView(root) : ' של האקורד') + '?';
     const prompt = rootOnly
-      ? `${F('9  ·  ' + prettySym(root))}${T('מה הטנשן?')}`
-      : `${F(prettySym(key) + '  ·  ' + prettySym(d.sym) + '  ·  ' + prettySym(num))}${T('מה הטנשן של האקורד?')}`;
+      ? `${F(symView(num) + ' · ' + symView(root))}${T(ask)}`
+      : `${F(symView(key) + ' · ' + symView(d.sym) + ' · ' + symView(num))}${T(ask)}`;
     return {
       prompt, kind: 'key', correct: music().pcOf(hit.note),
       fact: { id: 'tn-what', ask: 'key', key, degree, sym: d.sym, num, note: hit.note },
-      explain: () => shown(prettySym(hit.note)) + said('טנשן הוא 2, 4 או 6, אוקטבה למעלה.'),
+      explain: () => shown(symView(hit.note)) + said('9, 11 ו־13 הם 2, 4 ו־6, אוקטבה למעלה.'),
     };
   }
   function qTnAdd(key, degree, num) {
@@ -1379,10 +1426,10 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     if (!hit) throw new Error('tension ' + num + ' missing on ' + d.sym + ' in ' + key);
     const pcs = [...new Set(pcsOf(d.sym).concat([music().pcOf(hit.note)]))].sort((a, b) => a - b);
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.sym) + '  +  ' + prettySym(num))}${T('בנו את האקורד והוסיפו את הטנשן.')}`,
+      prompt: `${F(symView(key) + ' · ' + symView(d.sym) + ' + ' + symView(num))}${T('בנו את האקורד והוסיפו את הטנשן.')}`,
       kind: 'keys', need: pcs.length, correct: pcs,
       fact: { id: 'tn-what', ask: 'add', key, degree, sym: d.sym, num, note: hit.note },
-      explain: () => shown(music().chordNotes(d.sym).concat([hit.note]).map(toneHTML).join('  ')) + said('האקורד והטנשן.'),
+      explain: () => shown(music().chordNotes(d.sym).concat([hit.note]).map(toneHTML).join('  ')) + said('צלילי ' + symView(d.sym) + ' ועוד ה־' + symView(num) + '.'),
     };
   }
   function qDgRoman(key, degree) {
@@ -1390,22 +1437,23 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     const d = dia[degree - 1];
     const wrong = shuffle(dia.filter((x) => x.roman !== d.roman)).slice(0, 3);
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(d.sym))}${T('מה המספר הרומי בסולם?')}`,
+      prompt: `${F(symView(key) + ' · ' + symView(d.sym))}${T('מה הדרגה של האקורד בסולם? (מספר רומי)')}`,
       kind: 'choice',
       choices: shuffle([d].concat(wrong).map((x) => ({ label: ROM(x.roman), value: x.roman }))),
       correct: d.roman,
       fact: { id: 'dg-name', ask: 'roman', key, degree, sym: d.sym, roman: d.roman },
-      explain: () => shown(prettySym(d.roman)) + said('זה המספר הרומי.'),
+      explain: () => said(symView(d.sym) + ' הוא דרגה ' + symView(d.roman) + ' בסולם ' + symView(key) + '.'),
     };
   }
   function qDgWhichKey(key, degree, press) {
     const d = music().diatonicSevenths(key)[degree - 1];
-    const prompt = `${F(prettySym(d.sym) + '  =  ' + prettySym(d.roman))}${T(press ? 'באיזה סולם? לחצו על הטוניקה.' : 'באיזה סולם?')}`;
+    const prompt = `${F(symView(d.sym) + ' = ' + symView(d.roman))}${T(press ? 'באיזה סולם מז׳ור? לחצו על הטוניקה שלו.' : 'באיזה סולם מז׳ור?')}`;
+    const explain = () => said(symView(d.sym) + ' הוא דרגה ' + symView(d.roman) + ' בסולם ' + symView(key) + '.');
     if (press) {
       return {
         prompt, kind: 'key', correct: music().pcOf(key),
         fact: { id: 'dg-name', ask: 'press', key, degree, sym: d.sym, roman: d.roman },
-        explain: () => shown(prettySym(key)) + said('זה הסולם.'),
+        explain,
       };
     }
     const wrong = shuffle(KEYS[1].filter((k) => k !== key)).slice(0, 3);
@@ -1414,7 +1462,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       choices: shuffle([key].concat(wrong).map((k) => ({ label: SYM(k), value: k }))),
       correct: key,
       fact: { id: 'dg-name', ask: 'which', key, degree, sym: d.sym, roman: d.roman },
-      explain: () => shown(prettySym(key)) + said('זה הסולם.'),
+      explain,
     };
   }
   function qDgMulti(sym, keys) {
@@ -1435,17 +1483,17 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     });
     const picked = shuffle(fakes).slice(0, 3);
     const choices = shuffle(roles.map((r) => ({
-      label: `<span dir="ltr">${prettySym(r.roman)} · ${prettySym(r.key)}</span>`,
+      label: `<span dir="ltr">${symView(r.roman)} · ${symView(r.key)}</span>`,
       value: r.roman + '@' + r.key,
     })).concat(picked.map((f) => ({
-      label: `<span dir="ltr">${prettySym(f.roman)} · ${prettySym(f.key)}</span>`,
+      label: `<span dir="ltr">${symView(f.roman)} · ${symView(f.key)}</span>`,
       value: f.id,
     }))));
     return {
-      prompt: `${F(prettySym(sym))}${T('סמנו כל זוג נכון: דרגה · סולם.')}`,
+      prompt: `${F(symView(sym))}${T('סמנו את כל הצירופים הנכונים של דרגה וסולם.')}`,
       kind: 'multi', choices, correct: roles.map((r) => r.roman + '@' + r.key),
       fact: { id: 'dg-name', ask: 'multi', sym, roles },
-      explain: () => roles.map((r) => shown(prettySym(r.roman) + ' · ' + prettySym(r.key))).join(''),
+      explain: () => roles.map((r) => said(symView(sym) + ' הוא ' + symView(r.roman) + ' בסולם ' + symView(r.key) + '.')).join(''),
     };
   }
   function holdingSyms(note, key) {
@@ -1457,22 +1505,22 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     const good = rnd(has);
     const bad = shuffle(all.filter((s) => has.indexOf(s) === -1)).slice(0, 2);
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(note))}${T('איזה אקורד מכיל את הצליל?')}`,
+      prompt: `${holdHead(key, note)}${T('איזה אקורד מכיל את הצליל?')}`,
       kind: 'choice', choices: symChoices([good].concat(bad)), correct: good,
       fact: { id: 'hm-holds', ask: 'one', key, note, sym: good },
-      explain: () => shown(prettySym(good)) + said('האקורד מכיל את הצליל.'),
+      explain: () => said(symView(note) + ' נמצא ב־' + symView(good) + ' (' + spelled(good) + ').'),
     };
   }
   function qHmAll(key, note) {
     const all = music().diatonicSevenths(key);
     const has = holdingSyms(note, key);
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(note))}${T('סמנו את כל האקורדים שמכילים את הצליל.')}`,
+      prompt: `${holdHead(key, note)}${T('סמנו את כל האקורדים שמכילים את הצליל.')}`,
       kind: 'multi',
       choices: all.map((d) => ({ label: SYM(d.sym), value: d.sym })),
       correct: has,
       fact: { id: 'hm-holds', ask: 'all', key, note },
-      explain: () => shown(has.map(prettySym).join('  ')) + said('האקורדים שמכילים את הצליל.'),
+      explain: () => said(symView(note) + ' נמצא ב־' + has.map((s) => symView(s) + ' (' + spelled(s) + ')').join(', ') + '.'),
     };
   }
   function qHmNot(key, note) {
@@ -1481,10 +1529,10 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     const bad = rnd(all.filter((s) => has.indexOf(s) === -1));
     const good = shuffle(has).slice(0, 2);
     return {
-      prompt: `${F(prettySym(key) + '  ·  ' + prettySym(note))}${T('איזה אקורד לא מכיל את הצליל?')}`,
+      prompt: `${holdHead(key, note)}${T('איזה אקורד לא מכיל את הצליל?')}`,
       kind: 'choice', choices: symChoices([bad].concat(good)), correct: bad,
       fact: { id: 'hm-holds', ask: 'not', key, note, sym: bad },
-      explain: () => shown(prettySym(bad)) + said('האקורד הזה לא מכיל את הצליל.'),
+      explain: () => said(symView(note) + ' לא נמצא ב־' + symView(bad) + ' (' + spelled(bad) + ').'),
     };
   }
   const DQ = {
@@ -1494,6 +1542,80 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     qAvPress, qAvClash, qAvEleven, qTnKey, qTnAdd,
     qDgRoman, qDgWhichKey, qDgMulti, qHmOne, qHmAll, qHmNot,
   };
+
+  /* Shared drill keyboard: 15 white keys (C to C). Same fit rule as the lesson piano:
+     as many keys as 40px allows, then scroll so the target notes sit fully in view. */
+  const KB_WHITES = 15;
+  const KB_WHITE_SEMI = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
+  const KB_KEY_MIN = 40;
+  function kbCluster(pcs) {
+    const uniq = [];
+    (pcs || []).forEach((p) => {
+      const x = ((+p % 12) + 12) % 12;
+      if (uniq.indexOf(x) < 0) uniq.push(x);
+    });
+    if (!uniq.length) return [];
+    let best = uniq[0], span = 99;
+    uniq.forEach((s) => {
+      let m = 0;
+      uniq.forEach((p) => {
+        const d = (p - s + 12) % 12;
+        if (d > m) m = d;
+      });
+      if (m < span) { span = m; best = s; }
+    });
+    return uniq.map((p) => best + ((p - best + 12) % 12));
+  }
+  function kbBox(semi, keyW) {
+    const at = KB_WHITE_SEMI.indexOf(semi);
+    if (at !== -1) return { left: at * keyW, right: (at + 1) * keyW };
+    let wi = 0;
+    for (let k = 0; k < KB_WHITE_SEMI.length; k++) if (KB_WHITE_SEMI[k] < semi) wi = k;
+    const bw = keyW * 0.6;
+    const left = (wi + 1) * keyW - bw / 2;
+    return { left: left, right: left + bw };
+  }
+  function kbScroll(view, bed, boxes, keyW) {
+    const maxScroll = Math.max(0, bed - view);
+    if (!boxes.length) return 0;
+    const needL = Math.min.apply(null, boxes.map((b) => b.left));
+    const needR = Math.max.apply(null, boxes.map((b) => b.right));
+    let minS = Math.max(0, needR - view);
+    let maxS = Math.min(maxScroll, needL);
+    if (minS > maxS + 0.01) return Math.max(0, Math.min(needL, maxScroll));
+    const span = needR - needL;
+    let left = needL - (view - span) / 2;
+    if (left < minS) left = minS;
+    if (left > maxS) left = maxS;
+    const slice = Math.min(16, keyW / 3);
+    const onEdge = (x) => Math.abs(x / keyW - Math.round(x / keyW)) * keyW < 0.5;
+    const cut = (x) => {
+      const hideL = x > 0.5, hideR = x + view < bed - 0.5;
+      return (!hideL || !onEdge(x)) && (!hideR || !onEdge(x + view));
+    };
+    if (!cut(left)) {
+      const opts = [];
+      if (left + view < bed - 0.5) opts.push(left + slice);
+      if (left > 0.5) opts.push(left - slice);
+      for (let k = 0; k < opts.length; k++) {
+        const c = opts[k];
+        if (c < minS - 0.01 || c > maxS + 0.01) continue;
+        if (cut(c)) { left = Math.max(minS, Math.min(maxS, c)); break; }
+      }
+    }
+    return left;
+  }
+  function kbPlan(view, pcs) {
+    const n = KB_WHITES;
+    const fit = Math.min(n, Math.max(1, Math.floor(view / KB_KEY_MIN)));
+    const keyW = view / fit;
+    const bed = n * keyW;
+    const semis = kbCluster(pcs);
+    const boxes = semis.map((s) => kbBox(s, keyW));
+    let blacks = 0;
+    for (let k = 0; k < n - 1; k++) if (KB_WHITE_SEMI[k + 1] - KB_WHITE_SEMI[k] === 2) blacks++;
+    return { whites: n, blacks: blacks, fit: fit, keyW: keyW, bed: bed, scroll: kbScroll(view, bed, boxes, keyW), boxes: boxes, semis: semis };
+  }
 
   // ---------- exercises ----------
   // kind: choice | key | keys | chain
@@ -1628,7 +1750,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       }},
     ]},
     degrees: { title: 'דרגות ואקורדים', types: [
-      { id: 'dg-build', title: 'בנה את אקורד הדרגה', gen(lv) {
+      { id: 'dg-build', title: 'בנו את אקורד הדרגה', gen(lv) {
         const keys = lv === 1 ? ['C'] : lv === 2 ? KEYS[1] : (Math.random() < 0.5 ? KEYS[2] : KEYS[3]);
         const degs = lv === 1 ? [1, 2, 4, 5] : [1, 2, 3, 4, 5, 6, 7];
         return qDgBuild(rnd(keys), rnd(degs));
@@ -1644,7 +1766,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         if (roll < 0.55) return qDgModeName(key, rnd([1, 2, 3, 4, 5, 6, 7]));
         return qDgModeBare(key, rnd([5, 7]));
       }},
-      { id: 'dg-name', title: 'זהה דרגה וסולם', gen(lv) {
+      { id: 'dg-name', title: 'זהו דרגה וסולם', gen(lv) {
         if (lv === 1) return qDgRoman('C', rnd([1, 2, 3, 4, 5, 6, 7]));
         if (lv === 2) {
           const key = rnd(KEYS[1]), degree = rnd([1, 2, 3, 4, 5, 6, 7]);
@@ -1666,7 +1788,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       }},
     ]},
     functions: { title: 'תפקידים ו־II-V-I', types: [
-      { id: 'fn-251', title: 'השלם II-V-I', gen(lv) {
+      { id: 'fn-251', title: 'השלימו II-V-I', gen(lv) {
         const keys = lv === 1 ? ['C', 'F'] : lv === 2 ? KEYS[1] : KEYS[2];
         const key = rnd(keys);
         const roll = Math.random();
@@ -1702,7 +1824,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         const note = clash ? rnd(avoid) : rnd(tens).note;
         return qAvClash(key, degree, note, clash);
       }},
-      { id: 'tn-what', title: 'טנשן של האקורד', gen(lv) {
+      { id: 'tn-what', title: 'טנשנים', gen(lv) {
         let key, degree, pool;
         if (lv === 1) {
           key = rnd(['C', 'G', 'F']);
@@ -1722,7 +1844,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         if (lv > 1 && Math.random() < 0.4) return qTnAdd(key, degree, num);
         return qTnKey(key, degree, num, lv === 1 && Math.random() < 0.5);
       }},
-      { id: 'hm-holds', title: 'איזה אקורד מכיל', gen(lv) {
+      { id: 'hm-holds', title: 'איזה אקורד מכיל את הצליל', gen(lv) {
         const key = lv < 3 ? 'C' : rnd(KEYS[1]);
         const note = rnd(music().majorScale(key + '4').slice(0, 7).map((n) => music().bare(n)));
         if (lv === 1) return qHmOne(key, note);
@@ -1750,9 +1872,20 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
   let q = null, done = false, typeObj = null, session = 0;
 
   function renderTabs() {
-    $('tabs').innerHTML = Object.entries(EX).map(([k, t]) =>
+    const host = $('tabs');
+    host.innerHTML = Object.entries(EX).map(([k, t]) =>
       `<button class="tab" role="tab" id="tab-${k}" aria-selected="${st.topic === k}" data-k="${k}">${t.title}</button>`).join('');
-    $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { st.topic = b.dataset.k; save(); renderAll(); });
+    host.querySelectorAll('.tab').forEach(b => b.onclick = () => { st.topic = b.dataset.k; save(); renderAll(); });
+    const reveal = () => {
+      const on = host.querySelector('[aria-selected="true"]');
+      if (on && on.isConnected) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    };
+    if (!host._tabReveal) {
+      host._tabReveal = reveal;
+      window.addEventListener('resize', reveal);
+    }
+    if (host.clientWidth) reveal();
+    else requestAnimationFrame(reveal);
   }
   function renderTypes() {
     const t = EX[st.topic];
@@ -1785,24 +1918,24 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     };
   }
 
-  // keyboard: two octaves (C–B), 14 white keys. Positions are in white-key units.
-  // data-pc is the pitch class (0–11); the same class appears once per octave.
-  const WH = [0,2,4,5,7,9,11], BL = [[1,1],[3,2],[6,4],[8,5],[10,6]];
-  const KB_OCTAVES = 2, KB_WHITES = 7 * KB_OCTAVES;
-  function keyboard(onPress) {
+  // Two octaves plus the top C. data-pc is the pitch class; one class can sit on more than one key.
+  let kbResize = null;
+  function keyboard(onPress, targets) {
     const el = document.createElement('div');
     el.className = 'kb';
     const whites = [], blacks = [];
-    for (let o = 0; o < KB_OCTAVES; o++) {
-      WH.forEach((p, i) => {
-        const x = o * 7 + i;
-        whites.push(`<div class="key w" role="button" tabindex="0" aria-label="${LET[i]} אוקטבה ${o + 1}" data-pc="${p}" data-oct="${o}" style="left:calc(100% / ${KB_WHITES} * ${x})">${LET[i]}</div>`);
-      });
-      BL.forEach(([p, x0]) => {
-        const x = o * 7 + x0;
-        const lab = SIMPLE[p].l >= 0 ? nmPretty(SIMPLE[p]) : '';
-        blacks.push(`<div class="key b" role="button" tabindex="0" aria-label="${lab ? lab + ' אוקטבה ' + (o + 1) : ''}" data-pc="${p}" data-oct="${o}" style="left:calc(100% / ${KB_WHITES} * ${x} - 100% / ${KB_WHITES} * .3)"></div>`);
-      });
+    const whitePc = [0, 2, 4, 5, 7, 9, 11];
+    for (let i = 0; i < KB_WHITES; i++) {
+      const p = whitePc[i % 7];
+      const oct = Math.floor(i / 7) + 1;
+      whites.push(`<div class="key w" role="button" tabindex="0" aria-label="${LET[i % 7]} אוקטבה ${oct}" data-pc="${p}" data-i="${i}">${LET[i % 7]}</div>`);
+    }
+    for (let i = 0; i < KB_WHITES - 1; i++) {
+      if (KB_WHITE_SEMI[i + 1] - KB_WHITE_SEMI[i] !== 2) continue;
+      const p = (whitePc[i % 7] + 1) % 12;
+      const oct = Math.floor(i / 7) + 1;
+      const lab = nm(SIMPLE[p]);
+      blacks.push(`<div class="key b" role="button" tabindex="0" aria-label="${lab} אוקטבה ${oct}" data-pc="${p}" data-i="${i}"></div>`);
     }
     el.innerHTML = whites.join('') + blacks.join('');
     el.querySelectorAll('.key').forEach(k => {
@@ -1816,6 +1949,50 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     wrap.className = 'kb-scroll';
     wrap.appendChild(el);
     el.wrap = wrap;
+    el._pcs = targets || [];
+    el.place = (pcs) => {
+      el._pcs = pcs || [];
+      wrap.style.width = '';
+      wrap.style.marginLeft = '';
+      wrap.style.marginRight = '';
+      let view = wrap.clientWidth;
+      if (!view) {
+        if (!el._wait) {
+          el._wait = true;
+          requestAnimationFrame(() => { el._wait = false; el.place(el._pcs); });
+        }
+        return;
+      }
+      const page = document.documentElement.clientWidth || view;
+      if (page <= 667) {
+        const rect = wrap.getBoundingClientRect();
+        const pullL = Math.max(0, rect.left);
+        const pullR = Math.max(0, page - rect.right);
+        wrap.style.marginLeft = (-pullL) + 'px';
+        wrap.style.marginRight = (-pullR) + 'px';
+        wrap.style.width = (view + pullL + pullR) + 'px';
+        view = wrap.clientWidth || (view + pullL + pullR);
+      }
+      const plan = kbPlan(view, el._pcs);
+      el.style.width = plan.bed + 'px';
+      el.querySelectorAll('.key.w').forEach((k) => {
+        const i = +k.dataset.i;
+        k.style.left = (i * plan.keyW) + 'px';
+        k.style.width = plan.keyW + 'px';
+      });
+      const bw = plan.keyW * 0.6;
+      el.querySelectorAll('.key.b').forEach((k) => {
+        const i = +k.dataset.i;
+        k.style.width = bw + 'px';
+        k.style.left = ((i + 1) * plan.keyW - bw / 2) + 'px';
+      });
+      wrap.scrollLeft = plan.scroll;
+    };
+    const onResize = () => el.place(el._pcs);
+    if (kbResize) window.removeEventListener('resize', kbResize);
+    kbResize = onResize;
+    window.addEventListener('resize', onResize);
+    el.place(el._pcs);
     return el;
   }
 
@@ -1847,6 +2024,21 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     if (window.HPGame) HPGame.refreshHud();
   }
 
+  const PLURAL_TOPIC = { degrees: 1, functions: 1, over: 1 };
+  function pluralDrill() { return !!PLURAL_TOPIC[st.topic]; }
+  function choiceText(label) {
+    return String(label).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function choicesWide(list) {
+    return list.some((c) => choiceText(c.label).length > 10);
+  }
+  function checkButton() {
+    $('actions').innerHTML = `<button class="btn" id="check">${pluralDrill() ? 'בדקו' : 'בדוק'}</button>`;
+  }
+  function choiceButtons(list) {
+    return list.map((c, i) => `<button class="choice" id="ch-${i}" data-i="${i}" aria-pressed="false"><b>${c.label}</b>${c.sub ? `<span>${c.sub}</span>` : ''}</button>`).join('');
+  }
+
   function next() {
     typeObj = EX[st.topic].types.find(x => x.id === st.type[st.topic]);
     q = typeObj.gen(st.level); done = false; session++;
@@ -1857,7 +2049,8 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     $('prompt').innerHTML = q.prompt;
 
     if (q.kind === 'choice') {
-      const box = document.createElement('div'); box.className = 'choices';
+      const box = document.createElement('div');
+      box.className = 'choices' + (choicesWide(q.choices) ? ' wide' : '');
       box.innerHTML = q.choices.map((c, i) => `<button class="choice" id="ch-${i}" data-i="${i}"><b>${c.label}</b>${c.sub ? `<span>${c.sub}</span>` : ''}</button>`).join('');
       $('answer').appendChild(box);
       box.querySelectorAll('.choice').forEach(b => b.onclick = () => {
@@ -1870,8 +2063,9 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     }
     if (q.kind === 'multi') {
       const sel = new Set(), want = new Set(q.correct);
-      const box = document.createElement('div'); box.className = 'choices';
-      box.innerHTML = q.choices.map((c, i) => `<button class="choice" id="ch-${i}" data-i="${i}" aria-pressed="false"><b>${c.label}</b></button>`).join('');
+      const box = document.createElement('div');
+      box.className = 'choices' + (choicesWide(q.choices) ? ' wide' : '');
+      box.innerHTML = choiceButtons(q.choices);
       $('answer').appendChild(box);
       box.querySelectorAll('.choice').forEach(b => b.onclick = () => {
         if (done) return;
@@ -1879,7 +2073,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         if (sel.has(v)) sel.delete(v); else sel.add(v);
         b.classList.toggle('sel', sel.has(v)); b.setAttribute('aria-pressed', sel.has(v));
       });
-      $('actions').innerHTML = `<button class="btn" id="check">בדוק</button>`;
+      checkButton();
       $('check').onclick = () => {
         if (done) return;
         const ok = sel.size === want.size && [...sel].every(v => want.has(v));
@@ -1902,9 +2096,13 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         want.forEach(w => kb.mark(w, 'ok'));
         if (!ok) kb.mark(p, 'bad');
         finish(ok, q.explain());
-      });
+      }, want);
       $('answer').appendChild(kb.wrap);
-      $('answer').insertAdjacentHTML('beforeend', '<p class="hint">לחץ על הקליד. כל שם שנשמע אותו דבר נחשב נכון.</p>');
+      kb.place(want);
+      const keyHint = pluralDrill()
+        ? 'לחצו על הקליד. כל שם שנשמע אותו דבר נחשב נכון.'
+        : 'לחץ על הקליד. כל שם שנשמע אותו דבר נחשב נכון.';
+      $('answer').insertAdjacentHTML('beforeend', `<p class="hint">${keyHint}</p>`);
     }
     if (q.kind === 'keys') {
       const sel = new Set(), want = new Set(q.correct);
@@ -1912,11 +2110,15 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         if (done) return;
         if (sel.has(p)) sel.delete(p); else sel.add(p);
         kb.setPc(p, sel.has(p));
-      });
+      }, [...want]);
       $('answer').appendChild(kb.wrap);
+      kb.place([...want]);
       const nPick = q.need != null ? q.need : new Set(q.correct).size;
-      $('answer').insertAdjacentHTML('beforeend', `<p class="hint">בחר ${nPick} צלילים (מכל אוקטבה) ולחץ "בדוק". לחיצה נוספת על אותו צליל מבטלת.</p>`);
-      $('actions').innerHTML = `<button class="btn" id="check">בדוק</button>`;
+      const keysHint = pluralDrill()
+        ? `בחרו ${nPick} צלילים (בכל אוקטבה) ולחצו "בדקו". לחיצה נוספת מבטלת.`
+        : `בחר ${nPick} צלילים (מכל אוקטבה) ולחץ "בדוק". לחיצה נוספת על אותו צליל מבטלת.`;
+      $('answer').insertAdjacentHTML('beforeend', `<p class="hint">${keysHint}</p>`);
+      checkButton();
       $('check').onclick = () => {
         if (done) return;
         const ok = sel.size === want.size && [...sel].every(p => want.has(p));
@@ -1951,9 +2153,13 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         const wrong = q.steps.map((s, k) => ({ s, k })).filter(o => !marks[o.k]);
         finish(allOk, allOk ? `כל ${q.steps.length} הצעדים נכונים.` : wrong.map(({ s }) =>
           `${N(s.from)} ${S(s.iv)}${arrow(s.dir)} = ${s.iv.s} חצאי טונים ${s.dir > 0 ? 'למעלה' : 'למטה'} ← ${N(s.to)}${sounds(s.to)}`).join('<br>'));
-      } else draw();
-    });
+      } else {
+        draw();
+        kb.place([pc(q.steps[i].to)]);
+      }
+    }, [pc(q.steps[0].to)]);
     $('answer').appendChild(kb.wrap);
+    kb.place([pc(q.steps[0].to)]);
     $('answer').insertAdjacentHTML('beforeend', '<p class="hint">לחץ קליד לכל צעד. ירוק מראה את התשובה הנכונה של הצעד הקודם.</p>');
   }
 

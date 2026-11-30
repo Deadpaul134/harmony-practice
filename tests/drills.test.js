@@ -8,7 +8,7 @@ const M = globalThis.HP.kidsMusic;
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const core = html.slice(html.indexOf('// ---------- music core'), html.indexOf('// ---------- storage'));
-const { EX, DQ, KEYS } = new Function(core + ';return {EX,DQ,KEYS};')();
+const { EX, DQ, KEYS, kbPlan } = new Function(core + ';return {EX,DQ,KEYS,kbPlan};')();
 
 const TWELVE = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const SHARP = ['F#', 'C#'];
@@ -50,7 +50,7 @@ check('three topics and eight drills are on the practice list', () => {
   assert.ok(html.includes('בחר ${nPick} צלילים'), 'keys hint uses the real note count');
   assert.ok(!html.includes('בחר 7 צלילים'), 'hard-coded 7-note hint is gone');
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert.ok(/VERSION = "ha-v30"/.test(sw));
+  assert.ok(/VERSION = "ha-v32"/.test(sw));
   assert.ok(html.indexOf('js/kids-music.js') < html.indexOf('// ---------- music core'));
 });
 
@@ -302,8 +302,8 @@ check('mode without a key is only the unique qualities, V7 and VII-7b5', () => {
     const seven = DQ.qDgModeBare(key, 7);
     assert.strictEqual(five.correct, 'מיקסולידי');
     assert.strictEqual(seven.correct, 'לוקרי');
-    assert.ok(!five.prompt.includes('בסולם'), five.prompt);
-    assert.ok(five.prompt.includes('בלי שם הסולם'));
+    assert.ok(five.prompt.includes('אין צורך בסולם'), five.prompt);
+    assert.ok(five.prompt.includes('איזה מודוס מתאים לאקורד'));
     assert.strictEqual(five.fact.sym, M.diatonicSevenths(key)[4].sym);
     assert.ok(five.choices.some((c) => c.value === 'מיקסולידי'));
     assert.strictEqual(five.choices.filter((c) => c.value === five.correct).length, 1);
@@ -399,7 +399,8 @@ check('generated questions stay inside their level and agree with the builders',
           }
           if (f.ask === 'bare') {
             assert.ok(f.degree === 5 || f.degree === 7);
-            assert.ok(!q.prompt.includes('בסולם'));
+            assert.ok(q.prompt.includes('אין צורך בסולם'));
+            assert.ok(q.prompt.indexOf('class="formula"') < q.prompt.indexOf('איזה מודוס'));
           }
           if (lv === 2) assert.ok(KEYS[1].includes(f.key));
         }
@@ -526,6 +527,90 @@ check('generated questions stay inside their level and agree with the builders',
   assert.ok([...seen['tn-what'][2]].some((s) => s.startsWith('13:')));
   assert.ok([...seen['dg-name'][3]].some((s) => s.startsWith('multi:')));
   assert.ok(seen['hm-holds'][3].has('not:C') || [...seen['hm-holds'][3]].some((s) => s.startsWith('not:')));
+});
+
+check('new drill copy, SVG accidentals, and en dash chains', () => {
+  const uni = /[♭♯\u2192]/;
+  const strip = (s) => String(s).replace(/aria-label="[^"]*"/g, '');
+  for (const id of ['dg-build', 'dg-mode', 'dg-name', 'fn-251', 'fn-role', 'av-find', 'tn-what', 'hm-holds']) {
+    const ty = findType(id);
+    for (const lv of [1, 2, 3]) {
+      for (let n = 0; n < 30; n++) {
+        const q = ty.gen(lv);
+        const blob = strip(q.prompt + q.explain() + (q.choices ? q.choices.map((c) => c.label + (c.sub || '')).join('\n') : ''));
+        assert.ok(!uni.test(blob), id + ' unicode accidental or arrow');
+        if (q.kind === 'choice' || q.kind === 'multi') {
+          const long = q.choices.some((c) => strip(c.label).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().length > 10);
+          if (id === 'fn-role' && q.fact.ask !== 'mark') assert.ok(long, 'function names are long labels');
+        }
+      }
+    }
+  }
+  const flat = DQ.qDgBuild('Bb', 2);
+  assert.ok(flat.prompt.includes('acc-flat'));
+  assert.ok(flat.prompt.includes('בנו את ארבעת הצלילים של האקורד בסולם.'));
+  const gap = DQ.qFn251Gap('C');
+  const qAt = gap.prompt.search(/מה חסר|מה האקורד האמצעי/);
+  assert.ok(qAt > 0 && gap.prompt.indexOf('class="formula"') < qAt);
+  assert.ok(gap.prompt.includes('\u2013'));
+  assert.ok(!gap.prompt.includes('\u2192'));
+  const chain = DQ.qFn251Chain('Bb', KEYS[2], false);
+  assert.ok(chain.prompt.includes('מהו ה־II-V-I בסולם הזה?'));
+  assert.ok(chain.choices.some((c) => c.label.includes('acc-flat')));
+  assert.ok(chain.choices.every((c) => c.label.includes('\u2013') && !uni.test(strip(c.label))));
+  const fromV = DQ.qFn251Chain('C', KEYS[2], true);
+  assert.ok(fromV.prompt.includes('זו הדומיננטה. מה המהלך המלא?'));
+  const role = DQ.qFnRoleRoman(5);
+  assert.deepStrictEqual(role.choices.map((c) => c.label), ['טוניקה', 'סאב־דומיננטה', 'דומיננטה']);
+  assert.deepStrictEqual(role.choices.map((c) => c.sub), ['בית', 'טיול', 'דרך הביתה']);
+  assert.ok(role.prompt.includes('מה התפקיד של הדרגה הזו במז׳ור?'));
+  const eleven = DQ.qAvEleven('C', 1);
+  assert.ok(eleven.prompt.includes('ה־11 הטבעית: מתנגשת או מתאימה?'));
+  assert.deepStrictEqual(eleven.choices.map((c) => c.label), ['מתנגש (צליל מנע)', 'מתאים (טנשן זמין)']);
+  const root9 = DQ.qTnKey('C', 1, '9', true);
+  assert.ok(root9.prompt.includes('איזה צליל הוא ה־'));
+  assert.ok(root9.prompt.includes('של '));
+  assert.ok(!root9.prompt.includes('מה הטנשן'));
+  const hold = DQ.qHmOne('C', 'C');
+  assert.ok(hold.prompt.includes('סולם:'));
+  assert.ok(hold.prompt.includes('צליל:'));
+  assert.ok(hold.explain().includes('נמצא ב־'));
+  assert.strictEqual(findType('dg-build').title, 'בנו את אקורד הדרגה');
+  assert.strictEqual(findType('dg-name').title, 'זהו דרגה וסולם');
+  assert.strictEqual(findType('fn-251').title, 'השלימו II-V-I');
+  assert.strictEqual(findType('tn-what').title, 'טנשנים');
+  assert.strictEqual(findType('hm-holds').title, 'איזה אקורד מכיל את הצליל');
+  assert.ok(html.includes('בחרו ${nPick} צלילים (בכל אוקטבה) ולחצו "בדקו"'));
+  assert.ok(html.includes("pluralDrill() ? 'בדקו'"));
+  assert.ok(html.includes('<p class="sub">מרווחים, מודוסים, דרגות ותפקידים'));
+  assert.ok('סאב־דומיננטה'.length > 10);
+  assert.ok('מיקסולידי'.length <= 10);
+});
+
+check('drill keyboard plans 15 white keys and a 40px window on the target notes', () => {
+  assert.strictEqual(kbPlan(360, [0, 4, 7, 11]).whites, 15);
+  assert.strictEqual(kbPlan(390, []).blacks, 10);
+  assert.ok(html.includes('class="key w"'));
+  for (const view of [360, 390]) {
+    const plan = kbPlan(view, [10, 2, 5, 9]);
+    assert.strictEqual(plan.fit, 9, 'phone shows 9 white keys at ' + view);
+    assert.ok(plan.keyW >= 40, view + ' ' + plan.keyW);
+    plan.boxes.forEach((b) => {
+      assert.ok(b.left >= plan.scroll - 0.6);
+      assert.ok(b.right <= plan.scroll + view + 0.6);
+    });
+  }
+  for (const view of [944, 1165]) {
+    const plan = kbPlan(view, [1, 3, 6, 8, 10]);
+    assert.strictEqual(plan.fit, 15);
+    assert.ok(plan.bed <= view + 0.01);
+    assert.strictEqual(plan.scroll, 0);
+  }
+  const phone = kbPlan(390, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  phone.boxes.forEach((b) => {
+    assert.ok(b.left >= phone.scroll - 0.6);
+    assert.ok(b.right <= phone.scroll + 390 + 0.6);
+  });
 });
 
 console.log(`\n${passed} checks passed`);
