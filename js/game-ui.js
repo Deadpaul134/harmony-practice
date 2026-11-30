@@ -2,7 +2,14 @@
 (function () {
   'use strict';
   const G = (window.HPGame = {});
-  const TOPIC_HE = { intervals: 'מרווחים', modes: 'מודוסים', chroma: 'דרגות כרומטיות' };
+  const TOPIC_HE = {
+    intervals: 'מרווחים',
+    modes: 'מודוסים',
+    chroma: 'דרגות כרומטיות',
+    degrees: 'דרגות ואקורדים',
+    functions: 'תפקידים ו־II-V-I',
+    over: 'מעל אקורד',
+  };
   const LOG_HE = Object.assign({ kids: 'שיעור ג׳אז' }, TOPIC_HE);
   const ROUTES = ['home', 'drills', 'practice', 'progress', 'summary', 'lesson', 'settings'];
   function kids() { return window.HPKids; }
@@ -10,6 +17,9 @@
     intervals: 'ספירה, שמות ובנייה לפי הספר',
     modes: 'בנייה, זיהוי וסולם האב',
     chroma: 'דרגות מוגבהות ומנומכות',
+    degrees: 'בניית ספטאקורד, זיהוי דרגה ומודוס',
+    functions: 'טוניקה, טיול, דרך הביתה ו־II-V-I',
+    over: 'צלילי מנע, טנשנים והירמון',
   };
 
   function core() { return window.HP && HP.core; }
