@@ -20,6 +20,20 @@ the file and the console in sync.
 
 Open `index.html` in a browser. No build step.
 
+## Deploy
+
+Every push to `main` goes live in two places:
+- **GitHub Pages** (`deadpaul134.github.io/harmony-practice`), by GitHub's own Pages build.
+- **Cloudflare Pages** (`harmona-music.pages.dev`, the address the share button uses), by
+  `.github/workflows/deploy-cloudflare.yml`: it runs the tests, copies only the site files
+  into `_site/`, finds the Cloudflare Pages project that serves `harmona-music.pages.dev`
+  and uploads `_site/` with `wrangler pages deploy`.
+
+The workflow needs one repository secret, `CLOUDFLARE_API_TOKEN`, with the permission
+Account → Cloudflare Pages → Edit (Settings → Secrets and variables → Actions). Without it
+the tests still run, nothing is uploaded, and the run shows a warning. To redeploy without a
+code change: Actions → "Deploy to harmona-music.pages.dev" → Run workflow.
+
 ## Test
 
 ```
