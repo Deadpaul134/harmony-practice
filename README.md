@@ -34,8 +34,20 @@ Lessons play a sampled grand piano (`js/piano-sampler.js`, samples in
 `assets/piano/`, one every minor third A1–C7, 22 mono MP3 files, ~612 KB).
 Samples load lazily after the first tap, octaves C3–C6 first; until a sample is
 decoded (or if it fails) that note uses the small built-in synth. The service
-worker precaches 8 core samples and caches the rest on first use
-(`ha-piano-v1` cache, kept across app versions).
+worker precaches 8 core samples on install and fetches the other 14 in the
+background once it is active (`ha-piano-v1` cache, kept across app versions).
+
+## Offline
+
+After one visit online, `sw.js` serves the whole app offline: pages, scripts,
+the bundled Noto Sans Hebrew font (no Google Fonts request), icons, all 22 piano
+samples, and the pinned Firebase SDK files (`ha-lib-firebase-13.1.0` cache; rename
+it when the SDK version in `index.html` changes). Google sign-in and Firestore
+calls are never cached. A signed-in user who practises offline keeps their
+answers: they are queued in `harmony-practice-sync-v1` (even if the sign-in
+module could not load) and sent when the connection is back. Still online-only:
+the first visit, a fresh Google sign-in, and syncing between devices.
+`tests/offline.test.js` runs `sw.js` against a fake cache and network.
 
 ## Credits / קרדיטים
 

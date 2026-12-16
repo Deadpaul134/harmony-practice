@@ -50,7 +50,7 @@ check('three topics and eight drills are on the practice list', () => {
   assert.ok(html.includes('בחר ${nPick} צלילים'), 'keys hint uses the real note count');
   assert.ok(!html.includes('בחר 7 צלילים'), 'hard-coded 7-note hint is gone');
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert.ok(/VERSION = "ha-v32"/.test(sw));
+  assert.ok(/VERSION = "ha-v33"/.test(sw));
   assert.ok(html.indexOf('js/kids-music.js') < html.indexOf('// ---------- music core'));
 });
 
