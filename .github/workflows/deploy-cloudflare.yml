@@ -1,0 +1,75 @@
+# Publishes main to the Cloudflare Pages site https://harmona-music.pages.dev,
+# the address Harmona is shared and opened at. That project has no Git link,
+# so without this workflow it only changes when someone uploads it by hand.
+# (GitHub Pages keeps updating on its own, as before.)
+name: Deploy to harmona-music.pages.dev
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-harmona-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      CLOUDFLARE_ACCOUNT_ID: 24173f71ac2267de54765b79573da2d9
+      SITE_HOST: harmona-music.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tests
+        run: npm test
+
+      - name: Collect the site files
+        run: |
+          mkdir _site
+          cp index.html privacy.html sw.js manifest.webmanifest googlea8d808dfda8b9dfc.html _site/
+          cp -r css js fonts assets _site/
+          ls -R _site | head -50
+
+      - name: Find the Cloudflare Pages project for harmona-music.pages.dev
+        if: env.HAS_TOKEN == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          json=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects?per_page=100")
+          name=$(echo "$json" | jq -r --arg h "$SITE_HOST" '.result[] | select(.subdomain == $h) | .name' | head -1)
+          src=$(echo "$json" | jq -r --arg h "$SITE_HOST" '.result[] | select(.subdomain == $h) | (.source.type // "direct_upload")' | head -1)
+          if [ -z "$name" ]; then
+            echo "::error::No Cloudflare Pages project on this account serves $SITE_HOST."
+            exit 1
+          fi
+          if [ "$src" != "direct_upload" ]; then
+            echo "::error::Project $name is linked to Git ($src); it updates from there, not from this workflow."
+            exit 1
+          fi
+          branch=$(echo "$json" | jq -r --arg h "$SITE_HOST" '.result[] | select(.subdomain == $h) | (.production_branch // "main")' | head -1)
+          echo "Deploying to project $name, production branch $branch"
+          echo "PROJECT=$name" >> "$GITHUB_ENV"
+          echo "PROD_BRANCH=$branch" >> "$GITHUB_ENV"
+
+      - name: Deploy to Cloudflare Pages
+        if: env.HAS_TOKEN == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 pages deploy _site --project-name "$PROJECT" --branch "$PROD_BRANCH" --commit-dirty=true
+
+      - name: Missing token
+        if: env.HAS_TOKEN != 'true'
+        run: |
+          echo "::warning::CLOUDFLARE_API_TOKEN is not set, so harmona-music.pages.dev was not updated. See README, section 'Deploy'."
