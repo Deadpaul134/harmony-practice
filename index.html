@@ -18,9 +18,6 @@
 @font-face{font-family:"Noto Sans Hebrew";font-style:normal;font-weight:500 900;font-display:swap;src:url(fonts/noto-sans-hebrew-hebrew.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
 @font-face{font-family:"Noto Sans Hebrew";font-style:normal;font-weight:500 900;font-display:swap;src:url(fonts/noto-sans-hebrew-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 </style>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Hebrew:wght@500;700;900&display=swap">
 <style>
 /* Harmona direction C. One palette: oxblood, bone, ink. No extra hue. */
 :root {
@@ -1808,8 +1805,17 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     ? HP.core.migrateState((() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } })())
     : { topic: 'intervals', type: {}, level: 1, stats: {}, points: 0, streak: { current: 0, best: 0, lastDay: null, freezes: 1 }, days: {}, log: [], mute: false, run: 0, session: null };
   try { /* already migrated */ } catch (e) {}
-  // cloud sync hooks, filled in by the sign-in module below when it loads
-  const sync = { onSave: null, onRec: null, onReset: null, signedIn: false };
+  // cloud sync hooks, filled in by the sign-in module below when it loads.
+  // Until then (or if it can't load, e.g. offline) answers of a signed-in account are
+  // queued straight into the stored sync meta, so they reach the cloud later.
+  const SYNC_KEY = 'harmony-practice-sync-v1';
+  const queueOffline = (id, dr, dt) => {
+    try {
+      const m = window.HP && HP.syncMath && HP.syncMath.queueAdd(JSON.parse(localStorage.getItem(SYNC_KEY)), id, dr, dt);
+      if (m) localStorage.setItem(SYNC_KEY, JSON.stringify(m));
+    } catch (e) {}
+  };
+  const sync = { onSave: null, onRec: (id, ok) => queueOffline(id, ok ? 1 : 0, 1), onAdd: queueOffline, onReset: null, signedIn: false };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} if (sync.onSave) sync.onSave(); };
   const rec = (id, ok) => { const s = st.stats[id] || (st.stats[id] = { r: 0, t: 0 }); s.t++; if (ok) s.r++; if (sync.onRec) sync.onRec(id, ok); save(); };
   const pctOf = id => { const s = st.stats[id]; return s && s.t ? Math.round(100 * s.r / s.t) : null; };
@@ -2345,6 +2351,9 @@ onAuthStateChanged(auth, u => {
   ref = doc(db, 'users', u.uid);
   render();
   unsub = onSnapshot(ref, snap => {
+    // offline, Firestore can report "no document" from its empty local cache; that says
+    // nothing about the account, so keep the local view until the server answers
+    if (snap.metadata.fromCache && !snap.exists()) return;
     const d = snap.data();
     cloud = d ? { stats: d.stats || {}, points: d.points, streak: d.streak, days: d.days, log: d.log } : null;
     if (!prefsLoaded) {

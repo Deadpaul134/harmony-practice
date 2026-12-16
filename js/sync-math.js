@@ -89,5 +89,18 @@
     return m;
   };
 
+  /* queue a stats delta into the stored sync meta for a signed-in account. Used when the
+     sign-in module has not loaded (offline, or before it starts), so answers still reach
+     the cloud later instead of being replaced by it. Returns the new meta, or null when
+     there is nothing to queue (no account in this browser, or an empty delta). */
+  S.queueAdd = function (storedRaw, id, dr, dt) {
+    if (!id || (!dr && !dt)) return null;
+    const m = S.readMeta(storedRaw);
+    if (!m.uid) return null;
+    const p = m.pending[id] || (m.pending[id] = { r: 0, t: 0 });
+    p.r = (p.r | 0) + (dr | 0); p.t = (p.t | 0) + (dt | 0);
+    return m;
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = S;
 })(typeof window !== 'undefined' ? window : globalThis);
