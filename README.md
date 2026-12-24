@@ -7,6 +7,9 @@ Topics:
 - **Intervals** – semitone counts, naming, building, interval chains (like page 119).
 - **Modes** – build, identify, parent scale, characteristic note.
 - **Chromatic degrees** – "B = #2 of which major scale?" and the reverse.
+- **II-V chains** – the II-V pair of any target chord, chains of two pairs (near pair first,
+  then the pair to its V), two pairs to the II and home, and secondary dominant labels (V7/II).
+  Logic in `js/two-five.js`; the learner writes chords on a letter / accidental / type pad.
 
 Answers are checked the book's way: any note name that sounds right is accepted.
 Progress is stored in the browser on each device. Signing in with Google

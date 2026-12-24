@@ -4,6 +4,7 @@ const path = require('path');
 const assert = require('assert');
 
 require('../js/kids-music.js');
+require('../js/two-five.js');
 const M = globalThis.HP.kidsMusic;
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -38,7 +39,7 @@ const findType = (id) => {
 };
 
 check('three topics and eight drills are on the practice list', () => {
-  assert.deepStrictEqual(Object.keys(EX), ['intervals', 'modes', 'chroma', 'degrees', 'functions', 'over']);
+  assert.deepStrictEqual(Object.keys(EX), ['intervals', 'modes', 'chroma', 'degrees', 'functions', 'chains', 'over']);
   assert.deepStrictEqual(ids('degrees'), ['dg-build', 'dg-mode', 'dg-name']);
   assert.deepStrictEqual(ids('functions'), ['fn-251', 'fn-role']);
   assert.deepStrictEqual(ids('over'), ['av-find', 'tn-what', 'hm-holds']);
@@ -50,7 +51,7 @@ check('three topics and eight drills are on the practice list', () => {
   assert.ok(html.includes('בחר ${nPick} צלילים'), 'keys hint uses the real note count');
   assert.ok(!html.includes('בחר 7 צלילים'), 'hard-coded 7-note hint is gone');
   const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert.ok(/VERSION = "ha-v33"/.test(sw));
+  assert.ok(/VERSION = "ha-v34"/.test(sw));
   assert.ok(html.indexOf('js/kids-music.js') < html.indexOf('// ---------- music core'));
 });
 

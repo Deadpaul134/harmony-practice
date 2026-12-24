@@ -1,7 +1,7 @@
 /* Harmona service worker: versioned app-shell cache for offline; network-first HTML.
    Bump VERSION on every release that changes cached files. */
 "use strict";
-var VERSION = "ha-v33";
+var VERSION = "ha-v34";
 var APP = "ha-app-" + VERSION;
 // piano samples live in their own cache that survives app version bumps;
 // rename it only when the sample files themselves change.
@@ -35,6 +35,7 @@ var FILES = [
   "js/game-audio.js",
   "js/game-ui.js",
   "js/kids-music.js",
+  "js/two-five.js",
   "js/kids-lessons.js",
   "js/kids-core.js",
   "js/kids-ui.js",
