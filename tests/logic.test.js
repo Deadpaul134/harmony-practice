@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 require('../js/kids-music.js');
+require('../js/two-five.js');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const core = html.slice(html.indexOf('// ---------- music core'), html.indexOf('// ---------- storage'));

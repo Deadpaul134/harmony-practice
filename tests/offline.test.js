@@ -145,7 +145,7 @@ function fakeWorker() {
     await w.run('activate');
     const names = [...w.stores.keys()];
     assert.ok(!names.includes('ha-app-ha-v32'));
-    assert.ok(names.includes('ha-piano-v1') && names.includes('ha-lib-firebase-13.1.0') && names.includes('ha-app-ha-v33'));
+    assert.ok(names.includes('ha-piano-v1') && names.includes('ha-lib-firebase-13.1.0') && names.includes('ha-app-ha-v34'));
   });
 
   if (fails) { console.error(fails + ' failed'); process.exit(1); }

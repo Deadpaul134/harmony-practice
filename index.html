@@ -821,6 +821,43 @@ td.num, td:has(.n) {
 .fb .cheer, .xp-float { color: var(--ox); }
 body { font-variant-numeric: tabular-nums; font-weight: 500; }
 
+/* II-V chains: a line of chord cells in playing order, and a pad that writes a chord. */
+.tf-board { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 0; direction: ltr; margin-bottom: 16px; }
+.tf-bar { display: flex; gap: 4px; padding: 0 5px; border-inline-end: 2px solid var(--line); }
+.tf-bar:last-child { border-inline-end: 0; }
+.tf-cell {
+  font: inherit; font-weight: 700; font-size: 16px; color: var(--ink);
+  min-width: 56px; min-height: 60px; padding: 4px 3px;
+  border: 2px solid var(--line); border-radius: 16px; background: var(--line);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25;
+}
+.tf-cell small { font-size: 12px; font-weight: 500; color: var(--muted); }
+button.tf-cell { background: var(--bone); cursor: pointer; }
+button.tf-cell:disabled { cursor: default; opacity: 1; color: var(--ink); }
+.tf-cell.wait { border-style: dashed; color: var(--muted); }
+.tf-cell.cur { border-color: var(--ox); box-shadow: inset 0 0 0 1px var(--ox); }
+.tf-cell.ok, button.tf-cell.ok:disabled { background: var(--ox); border-color: var(--ox); color: var(--bone); }
+.tf-cell.ok small { color: var(--dust); }
+.tf-cell.bad { border-color: var(--ox-2); background: var(--bone); }
+.tf-cell.bad s { font-size: 12px; font-weight: 500; color: var(--muted); }
+.tf-pad { display: grid; gap: 8px; direction: ltr; max-width: 460px; margin: 0 auto 10px; }
+.tf-row { display: grid; gap: 6px; }
+.tf-row.r7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.tf-row.r2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tf-row.r4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tf-k {
+  font: inherit; font-weight: 700; font-size: 17px; min-height: 48px; padding: 2px; color: var(--ink);
+  border: 0; border-radius: 16px; background: var(--line); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
+}
+.tf-k small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.tf-k[aria-pressed="true"] { background: var(--ox); color: var(--bone); }
+.tf-k[aria-pressed="true"] small { color: var(--dust); }
+.tf-k:disabled { opacity: .4; cursor: default; }
+.tf-note { margin: 0 0 12px; text-align: center; }
+.btn:disabled { opacity: .4; cursor: default; }
+.tf-why { display: block; margin-top: 6px; }
+
 </style>
 <link rel="stylesheet" href="css/kids.css">
 </head>
@@ -910,6 +947,10 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     <summary>טבלת עזר: המודוסים</summary>
     <div class="tbl"><table id="modetable"></table></div>
   </details>
+  <details class="ref">
+    <summary>טבלת עזר: II-V לכל יעד</summary>
+    <div class="tbl"><table id="twofivetable"></table></div>
+  </details>
 </section>
 
 <section class="screen wrap" id="screen-summary" data-screen="summary" hidden>
@@ -992,6 +1033,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
 <script src="js/piano-sampler.js"></script>
 <script src="js/game-audio.js"></script>
 <script src="js/kids-music.js"></script>
+<script src="js/two-five.js"></script>
 <script>
 (() => {
   // ---------- music core ----------
@@ -1539,7 +1581,151 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
       explain: () => said(symView(note) + ' לא נמצא ב־' + symView(bad) + ' (' + spelled(bad) + ').'),
     };
   }
+  // ---- II-V pairs and chains toward a target. Logic: js/two-five.js ----
+  const tf = () => {
+    const hp = (typeof window !== 'undefined' && window.HP) || globalThis.HP;
+    if (!hp || !hp.twoFive) throw new Error('twoFive missing');
+    return hp.twoFive;
+  };
+  const why = (html) => `<span class="tf-why">${html}</span>`;
+  const BAR = '<span class="tf-sep" aria-hidden="true"> | </span>';
+  const barsOf = (cells) => cells.reduce((a, c, i) => { (a[c.bar] || (a[c.bar] = [])).push(i); return a; }, []);
+  const progHTML = (cells) => `<bdi dir="ltr">${barsOf(cells).map((b) => b.map((i) => symView(cells[i].sym)).join(' ')).join(BAR)}</bdi>`;
+  const HALF_STEP_HE = 'בין ' + symView('B') + ' ל־' + symView('C') + ' ובין ' + symView('E') + ' ל־' + symView('F') + ' יש רק חצי טון, ולכן טון שלם מגיע לדיאז.';
+  const stepWhy = (root) => (root === 'B' || root === 'E') ? why(HALF_STEP_HE) : '';
+  function slipHTML(cell, got) {
+    const code = tf().slip(cell, got);
+    if (!code) return '';
+    const goal = symView(cell.target), root = tf().rootOf(cell.target), goalRoot = symView(root);
+    const line = {
+      'two-half': 'זה חצי טון מעל ' + goalRoot + '. ה־II נמצא טון שלם מעל היעד.',
+      'two-below': 'זה טון שלם מתחת ל־' + goalRoot + '. ה־II נמצא טון שלם מעל היעד.',
+      'two-root': 'ה־II נמצא טון שלם מעל ' + goalRoot + '.',
+      'five-root': 'ה־V נמצא חמישית מעל ' + goalRoot + '.',
+      'two-minor-target': 'היעד ' + goal + ' מינור, ולכן ה־II הוא ' + symView('-7b5') + '.',
+      'two-not-minor': 'היעד ' + goal + ' לא מינור, ולכן ה־II הוא ' + symView('-7') + ' רגיל.',
+      'two-type': 'ה־II הוא ' + symView('-7') + '. בכל זוג רק ה־V הוא אקורד ' + symView('7') + '.',
+      'five-b5': 'ה־' + symView('7b5') + ' שייך רק ל־II. ה־V הוא תמיד ' + symView('7') + ', גם כשהיעד מינור.',
+      'five-type': 'ה־V הוא תמיד אקורד ' + symView('7') + '.',
+      home: 'הבית הוא דרגה I, אקורד ' + symView('maj7') + '.',
+    }[code];
+    return why(symView(got) + ': ' + line + ' צריך ' + symView(cell.sym) + '.')
+      + (code === 'two-half' || code === 'two-root' ? stepWhy(root) : '');
+  }
+  /* kind 'chords': the learner writes chords into cells. stages = groups of cells that are
+     checked one after the other; after a slip the chain goes on from the right chord. */
+  function chordsQ(id, cells, stages, more) {
+    return Object.assign({
+      kind: 'chords', cells, stages,
+      correct: stages.flat().map((i) => cells[i].sym),
+      prog: cells.map((c) => c.sym),
+      explain: (got) => {
+        const g = got || [];
+        const all = shown(progHTML(cells));
+        const moved = got ? tf().misplaced(cells, g) : '';
+        if (moved === 'order') return all + why('האקורדים נכונים, אבל בסדר הפוך: בכל זוג ה־II בא לפני ה־V.');
+        if (moved === 'pairs') return all + why('האקורדים נכונים, אבל הזוגות התחלפו: הזוג שמצאתם אחרון מנוגן ראשון.');
+        return all + stages.flat().map((i) => g[i] ? slipHTML(cells[i], g[i]) : '').join('');
+      },
+    }, more, { fact: Object.assign({ id }, more.fact) });
+  }
+  const fresh = (cells) => cells.map((c, i) => (c.given ? -1 : i)).filter((i) => i >= 0);
+
+  function qTfStep(root, ask) {
+    const up = ask === 'two' || ask === 'two-back' ? [1, 2] : [4, 7];
+    const back = /back$/.test(ask);
+    const top = music().above(root, up[0], up[1]);
+    const from = back ? top : root, to = back ? root : top;
+    const roman = up[0] === 1 ? 'II' : 'V';
+    const gap = up[0] === 1 ? 'טון שלם' : 'חמישית';
+    return {
+      prompt: back
+        ? `${F(symView(from) + ' = ' + symView(roman))}${T('זה השורש של ה־' + roman + '. לחצו על השורש של היעד.')}`
+        : `${F(symView(from))}${T('זה היעד. לחצו על השורש של ה־' + roman + ' שלו: ' + gap + ' מעליו.')}`,
+      kind: 'key', correct: music().pcOf(to),
+      fact: { id: 'tf-step', ask, root, from, to },
+      explain: () => said(symView(top) + ' נמצא ' + gap + ' מעל ' + symView(root) + ', ולכן הוא השורש של ה־' + roman + '.')
+        + (up[0] === 1 ? stepWhy(root) : ''),
+    };
+  }
+  function qTfTypes(cells, ask) {
+    return chordsQ('tf-types', cells, [fresh(cells)], {
+      rooted: true,
+      prompt: T('השורשים כבר כתובים. איזה סוג מקבל כל אקורד?'),
+      fact: { ask, prog: cells.map((c) => c.sym) },
+    });
+  }
+  function qTfPair(target, caps) {
+    const cells = tf().pairCells(target);
+    return chordsQ('tf-pair', cells, [[0, 1]], {
+      caps,
+      prompt: `${F(symView(target))}${T('זה היעד. איזה זוג II-V מוביל אליו?')}`,
+      fact: { ask: 'pair', target, prog: cells.map((c) => c.sym) },
+    });
+  }
+  function qTfRounds(target) {
+    const cells = tf().chainCells(target);
+    return chordsQ('tf-chain', cells, [[2, 3], [0, 1]], {
+      caps: true,
+      prompt: `${F(symView(target))}${T('שרשרת בשני סיבובים, מהסוף להתחלה.')}`,
+      notes: [
+        'סיבוב 1: הזוג הקרוב, שמוביל אל ' + symView(target) + '.',
+        'סיבוב 2: היעד החדש הוא ' + symView(cells[3].sym) + '. איזה זוג מוביל אליו?',
+      ],
+      fact: { ask: 'rounds', target, prog: cells.map((c) => c.sym) },
+    });
+  }
+  function qTfChain(target) {
+    const cells = tf().chainCells(target);
+    return chordsQ('tf-chain', cells, [[0, 1, 2, 3]], {
+      prompt: `${F(symView(target))}${T('כתבו שני זוגות II-V לפני היעד, בסדר הנגינה.')}`,
+      fact: { ask: 'chain', target, prog: cells.map((c) => c.sym) },
+    });
+  }
+  function qTfHome(key) {
+    const cells = tf().homeCells(key);
+    return chordsQ('tf-chain', cells, [fresh(cells)], {
+      prompt: `${F(symView(key) + ' · ' + symView(cells[4].sym))}${T('בסולם ' + symView(key) + ' מז׳ור: שני זוגות אל ' + symView(cells[4].sym) + ', ומשם הביתה.')}`,
+      fact: { ask: 'home', key, target: cells[4].sym, prog: cells.map((c) => c.sym) },
+    });
+  }
+  const labelWhy = (key, d) => shown(symView(d.dom) + GO + symView(d.target))
+    + said(symView(d.target) + ' הוא דרגה ' + d.of + ' בסולם ' + symView(key) + ', ולכן ' + symView(d.dom) + ' הוא ' + symView(d.label) + '.')
+    + why('אחרי הקו כותבים את דרגת היעד, לא את הדרגה של הדומיננטה עצמה.');
+  function qTfDegree(key, d) {
+    const wrong = shuffle(['II', 'III', 'IV', 'V', 'VI'].filter((r) => r !== d.of)).slice(0, 3);
+    return {
+      prompt: `${F(symView(key) + ' · ' + symView(d.target))}${T('איזו דרגה היא היעד בסולם ' + symView(key) + ' מז׳ור?')}`,
+      kind: 'choice',
+      choices: shuffle([d.of].concat(wrong).map((r) => ({ label: ROM(r), value: r }))),
+      correct: d.of,
+      fact: { id: 'tf-label', ask: 'degree', key, of: d.of, dom: d.dom, target: d.target },
+      explain: () => said(symView(d.target) + ' הוא דרגה ' + d.of + ' בסולם ' + symView(key) + '. הדומיננטה שלפניו היא ' + symView(d.dom) + ', והיא מסומנת ' + symView(d.label) + '.'),
+    };
+  }
+  function qTfLabel(key, d, hideTarget) {
+    const others = shuffle(tf().labels(key).map((x) => x.label).filter((l) => l !== d.label && l !== d.trap)).slice(0, 2);
+    return {
+      prompt: `${F(symView(key) + ' · ' + (hideTarget ? symView(d.dom) : chainHTML([d.dom, d.target])))}${T('בסולם ' + symView(key) + ' מז׳ור: איך מסמנים את ' + symView(d.dom) + '?')}`,
+      kind: 'choice',
+      choices: shuffle([d.label, d.trap].concat(others).map((l) => ({ label: ROM(l), value: l }))),
+      correct: d.label,
+      fact: { id: 'tf-label', ask: hideTarget ? 'label-bare' : 'label', key, of: d.of, dom: d.dom, target: d.target, trap: d.trap },
+      explain: () => labelWhy(key, d),
+    };
+  }
+  function qTfFromLabel(key, d) {
+    const cells = [{ sym: d.dom, role: 'V', target: d.target, bar: 0 }];
+    const q = chordsQ('tf-label', cells, [[0]], {
+      prompt: `${F(symView(key) + ' · ' + symView(d.label))}${T('בסולם ' + symView(key) + ' מז׳ור: איזה אקורד מסומן כך?')}`,
+      fact: { ask: 'write', key, of: d.of, dom: d.dom, target: d.target, prog: [d.dom] },
+    });
+    q.explain = () => labelWhy(key, d);
+    q.prog = [d.dom, d.target];
+    return q;
+  }
   const DQ = {
+    qTfStep, qTfTypes, qTfPair, qTfRounds, qTfChain, qTfHome, qTfDegree, qTfLabel, qTfFromLabel,
     qDgBuild, qDgModeName, qDgModePlay, qDgModeBare,
     qFn251Gap, qFn251Build, qFn251Chain, qFn251Tonic, qFn251FromHome,
     qFnRoleRoman, qFnRoleChord, qFnRoleMark, qFnRoleCan,
@@ -1753,6 +1939,35 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
         }
         const d = rnd(music().diatonicSevenths(rnd(KEYS[2])));
         return qFnRoleCan(d.sym, KEYS[3]);
+      }},
+    ]},
+    chains: { title: 'שרשראות II-V', types: [
+      { id: 'tf-step', title: 'השורש של II ושל V', gen(lv) {
+        if (lv === 1) return qTfStep(rnd(NOTES[1]), 'two');
+        // half of the questions lean on the places where a whole step lands on a sharp
+        const root = Math.random() < 0.5 ? rnd('E B F# Eb Ab'.split(' ')) : rnd('C Db D Eb E F F# G Ab A Bb B'.split(' '));
+        const ask = Math.random() < 0.5 ? 'two' : 'five';
+        return qTfStep(root, lv === 3 && Math.random() < 0.6 ? ask + '-back' : ask);
+      }},
+      { id: 'tf-types', title: 'סוגי האקורדים', gen(lv) {
+        if (lv === 1) return qTfTypes(tf().pairCells(rnd(tf().PAIR_TARGETS[1])), 'pair');
+        if (lv === 2) return qTfTypes(tf().chainCells(rnd(tf().CHAIN_TARGETS[2])), 'chain');
+        return qTfTypes(tf().homeCells(rnd(tf().HOME_KEYS)), 'home');
+      }},
+      { id: 'tf-pair', title: 'זוג אחד ליעד', gen(lv) {
+        return qTfPair(rnd(tf().PAIR_TARGETS[lv]), lv === 1);
+      }},
+      { id: 'tf-chain', title: 'שרשרת שלמה', gen(lv) {
+        if (lv === 1) return qTfRounds(rnd(tf().CHAIN_TARGETS[1]));
+        if (lv === 2 || Math.random() < 0.5) return qTfChain(rnd(tf().CHAIN_TARGETS[lv]));
+        return qTfHome(rnd(tf().HOME_KEYS));
+      }},
+      { id: 'tf-label', title: 'סימון הדומיננטה', gen(lv) {
+        const key = rnd(lv === 1 ? KEYS[1] : KEYS[2]);
+        const d = rnd(tf().labels(key));
+        if (lv === 1) return Math.random() < 0.5 ? qTfDegree(key, d) : qTfLabel(key, d, false);
+        if (lv === 2) return qTfLabel(key, d, Math.random() < 0.6);
+        return Math.random() < 0.4 ? qTfLabel(key, d, true) : qTfFromLabel(key, d);
       }},
     ]},
     over: { title: 'מעל אקורד', types: [
@@ -1976,7 +2191,7 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     if (window.HPGame) HPGame.refreshHud();
   }
 
-  const PLURAL_TOPIC = { degrees: 1, functions: 1, over: 1 };
+  const PLURAL_TOPIC = { degrees: 1, functions: 1, chains: 1, over: 1 };
   function pluralDrill() { return !!PLURAL_TOPIC[st.topic]; }
   function choiceText(label) {
     const raw = String(label);
@@ -2002,8 +2217,10 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     $('qtype').textContent = `${EX[st.topic].title} · ${typeObj.title}`;
     $('qcount').textContent = `שאלה ${session}`;
     $('feedback').innerHTML = ''; $('actions').innerHTML = ''; $('answer').innerHTML = '';
+    if (window.HP && HP.audio && HP.audio.stop) HP.audio.stop();
     if (q.kind === 'chain') return chain();
     $('prompt').innerHTML = q.prompt;
+    if (q.kind === 'chords') return chords();
 
     if (q.kind === 'choice') {
       const box = document.createElement('div');
@@ -2117,6 +2334,107 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     $('answer').insertAdjacentHTML('beforeend', '<p class="hint">לחץ קליד לכל צעד. ירוק מראה את התשובה הנכונה של הצעד הקודם.</p>');
   }
 
+  /* Write chords into the cells of a progression: letter, accidental if needed, then type.
+     The type completes the chord and moves on to the next empty cell. */
+  function chords() {
+    const cells = q.cells, got = cells.map(() => null), graded = cells.map(() => null);
+    const draft = cells.map((c) => (q.rooted && !c.given ? { l: tf().rootOf(c.sym)[0], a: tf().rootOf(c.sym).slice(1), q: null } : { l: null, a: '', q: null }));
+    let stage = 0, cur = q.stages[0][0], note = q.notes ? said(q.notes[0]) : '';
+    const live = () => (done ? [] : q.stages[stage]);
+    const symOf = (d) => (d.l && d.q != null ? d.l + d.a + d.q : null);
+    const cap = (c) => (q.caps && (c.role === 'II' || c.role === 'V') ? `<small>${c.role}</small>` : '');
+    const cellHTML = (i) => {
+      const c = cells[i], d = draft[i];
+      if (c.given) return `<div class="tf-cell">${symView(c.sym)}</div>`;
+      if (graded[i] != null) {
+        const was = graded[i] ? '' : `<s>${symView(got[i])}</s>`;
+        return `<div class="tf-cell ${graded[i] ? 'ok' : 'bad'}">${symView(c.sym)}${was}${graded[i] ? cap(c) : ''}</div>`;
+      }
+      const text = d.l ? symView(d.l + d.a + (d.q || '')) : '?';
+      if (live().indexOf(i) === -1) return `<div class="tf-cell wait">?${cap(c)}</div>`;
+      const spoken = d.l ? d.l + d.a + (d.q || '') : 'ריק';
+      return `<button type="button" class="tf-cell${i === cur ? ' cur' : ''}" id="cell-${i}" data-i="${i}" aria-pressed="${i === cur}" aria-label="אקורד ${i + 1}: ${spoken}">${text}${cap(c)}</button>`;
+    };
+    const board = document.createElement('div');
+    board.className = 'tf-board';
+    const noteEl = document.createElement('div');
+    noteEl.className = 'tf-note';
+    noteEl.setAttribute('aria-live', 'polite');
+    const pad = document.createElement('div');
+    pad.className = 'tf-pad';
+    const TYPE_SUB = { 'maj7': 'מז׳ור', '-7': 'מינור', '7': 'דומיננטה', '-7b5': 'ø' };
+    pad.innerHTML = (q.rooted ? '' :
+      `<div class="tf-row r7">${LET.map((l) => `<button type="button" class="tf-k" data-l="${l}">${l}</button>`).join('')}</div>` +
+      `<div class="tf-row r2"><button type="button" class="tf-k" data-a="b" aria-label="במול">${ACC_FLAT.replace('class="', 'width="12" height="24" class="')}</button><button type="button" class="tf-k" data-a="#" aria-label="דיאז">${ACC_SHARP.replace('class="', 'width="14" height="22" class="')}</button></div>`) +
+      `<div class="tf-row r4">${tf().TYPES.map((t) => `<button type="button" class="tf-k" data-q="${t}">${symView(t)}<small>${TYPE_SUB[t]}</small></button>`).join('')}</div>`;
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent = q.rooted ? 'לחצו על הסוג של כל אקורד. לחיצה על משבצת מאפשרת לתקן.'
+      : 'לכל אקורד: אות, סימן אם צריך, ואז סוג. לחיצה על משבצת מאפשרת לתקן.';
+    const draw = () => {
+      board.innerHTML = barsOf(cells).map((b) => `<div class="tf-bar">${b.map(cellHTML).join('')}</div>`).join('');
+      board.querySelectorAll('button').forEach((b) => { b.onclick = () => { cur = +b.dataset.i; draw(); }; });
+      const d = draft[cur];
+      pad.querySelectorAll('.tf-k').forEach((k) => {
+        const on = k.dataset.l ? d.l === k.dataset.l : k.dataset.a ? d.a === k.dataset.a : d.q === k.dataset.q;
+        k.setAttribute('aria-pressed', !done && on);
+        k.disabled = done || (!k.dataset.l && !d.l);
+      });
+      noteEl.innerHTML = note;
+      const c = $('check');
+      if (c) c.disabled = live().some((i) => !symOf(draft[i]));
+    };
+    pad.querySelectorAll('.tf-k').forEach((k) => {
+      k.onclick = () => {
+        if (done) return;
+        const d = draft[cur];
+        if (k.dataset.l) {
+          // a letter on a finished chord starts it over
+          if (d.q != null) { d.a = ''; d.q = null; }
+          d.l = k.dataset.l;
+        } else if (k.dataset.a) d.a = d.a === k.dataset.a ? '' : k.dataset.a;
+        else {
+          d.q = k.dataset.q;
+          const list = live(), at = list.indexOf(cur);
+          const nextCell = list.slice(at + 1).concat(list.slice(0, at)).find((i) => !symOf(draft[i]));
+          if (nextCell != null) cur = nextCell;
+        }
+        draw();
+      };
+    });
+    checkButton();
+    $('answer').append(noteEl, board, pad, hint);
+    draw();
+    $('check').onclick = () => {
+      if (done || live().some((i) => !symOf(draft[i]))) return;
+      const now = live();
+      now.forEach((i) => { got[i] = symOf(draft[i]); graded[i] = tf().same(got[i], cells[i].sym); });
+      const ok = now.every((i) => graded[i]);
+      if (stage < q.stages.length - 1) {
+        stage++;
+        cur = q.stages[stage][0];
+        note = said(ok ? 'נכון.' : 'לא מדויק. ממשיכים מהזוג הנכון, וההסבר יחכה בסוף.') + said(q.notes[stage]);
+        draw();
+        return;
+      }
+      const allOk = q.stages.flat().every((i) => graded[i]);
+      done = true;
+      note = '';
+      draw();
+      pad.remove(); hint.remove(); noteEl.remove();
+      finish(allOk, q.explain(got));
+      listenButton();
+    };
+  }
+  /* hear the progression once it is solved (lesson piano, not muted by the feedback setting) */
+  function listenButton() {
+    if (!(window.HP && HP.audio && HP.audio.playEvents)) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn ghost'; b.id = 'listen'; b.textContent = 'השמעת המהלך';
+    b.onclick = () => HP.audio.playEvents(music().events({ prog: q.prog.join(' ') }));
+    $('actions').appendChild(b);
+  }
+
   function renderAll() { renderTabs(); renderTypes(); renderLevels(); renderStats(); next(); }
 
   // reference tables
@@ -2124,6 +2442,10 @@ body { font-variant-numeric: tabular-nums; font-weight: 500; }
     IV.map(i => `<tr><td>${S(i)}</td><td>${i.he}</td><td class="num">${i.s}</td><td class="num">${i.s / 2}</td></tr>`).join('');
   $('modetable').innerHTML = '<tr><th>מודוס</th><th>לפי הספר</th><th>ביחס למז\'ור</th><th>מדרגה בסולם האב</th><th>מ־C</th></tr>' +
     MODES.map(m => `<tr><td>${m.he} <span class="n" style="font-weight:500">${m.en}</span></td><td>${m.desc}</td><td><span dir="ltr">${modeAlts(m).map(D).join(' ') || '—'}</span></td><td class="num">${m.deg}</td><td><span dir="ltr">${spellMode(parse('C'), m).map(N).join(' ')}</span></td></tr>`).join('');
+
+  $('twofivetable').innerHTML = '<tr><th>היעד</th><th>ה־V: חמישית מעליו</th><th>ה־II: טון שלם מעליו</th></tr>' +
+    [['מז׳ור', 'Cmaj7'], ['אקורד 7', 'G7'], ['מינור', 'D-7']].map(([he, x]) => { const p = tf().pair(x); return `<tr><td>${he}, למשל ${symView(x)}</td><td>${symView(p[1])}</td><td>${symView(p[0])}</td></tr>`; }).join('') +
+    `<tr><td colspan="3">בשרשרת, ה־V שמצאתם הוא היעד הבא. לכן הזוג הרחוק הוא תמיד ${symView('-7')} ואז ${symView('7')}.</td></tr>`;
 
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && done && $('next') && document.activeElement !== $('next')) next(); });
   window.__test = { EX, pc, nm, parse, spellIv, IV, MODES, spellMode, onLetter, modeAlts, nmPretty, degPretty, DEG_HE, degParse, MAJ, chromaRootOf, chromaNoteInKey, KEYS };
